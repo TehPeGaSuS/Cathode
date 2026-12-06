@@ -7,7 +7,7 @@ import { closeDrawer, onLongPress, isNarrow } from './layout.js';
 import { openNickSheet, matchesPending, openBufferSheet, closeBuffer } from './actions.js';
 
 const el  = id => document.getElementById(id);
-const esc = s  => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const esc = s  => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 
 // Cap in-memory scrollback per buffer to avoid unbounded growth on long sessions.
 // Loading older lines raises a buffer's own cap (b.cap) so they aren't

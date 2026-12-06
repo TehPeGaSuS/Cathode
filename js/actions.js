@@ -13,7 +13,7 @@ import { recentMessages } from './input.js';
 import { openSearch } from './search.js';
 
 const el  = id => document.getElementById(id);
-const esc = s  => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const esc = s  => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 
 export function sendCommand(buf, command) {
   wsSend({ request: 'POST /api/input', body: { buffer_name: buf.name, command } });
@@ -173,7 +173,7 @@ export function openLineSheet(line, buf, activate) {
   if (pfx) items.push({ icon: '⧉', label: 'Copy with nick', onSelect: () => copyText(`<${pfx}> ${msg}`) });
   openSheet({
     title: pfx || 'Message',
-    subtitleHtml: ansiToHtml(line.message).slice(0, 2000),
+    subtitleHtml: ansiToHtml((line.message || '').slice(0, 2000)),   // cut the text, not the HTML
     items,
   });
 }

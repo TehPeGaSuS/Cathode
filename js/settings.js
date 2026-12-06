@@ -54,6 +54,7 @@ export function openSettings() {
   el('s-upload-backend').value = s.uploadBackend || 'none';
   el('s-filehost-url').value   = s.filehostUrl   || '';
   el('s-imgur-key').value      = s.imgurClientId || '';
+  el('s-upload-token').value   = s.uploadToken   || '';
   el('s-prefix-max').value     = s.prefixAlignMax || state.prefixAlignMax;
   el('s-inline-nicks').checked = s.inlineNicks !== false;
   el('s-show-send').checked    = s.showSend    !== false;
@@ -142,6 +143,7 @@ export function saveSettingsPanel() {
   state.settings.uploadBackend  = el('s-upload-backend').value;
   state.settings.filehostUrl    = el('s-filehost-url').value.trim();
   state.settings.imgurClientId  = el('s-imgur-key').value.trim();
+  state.settings.uploadToken    = el('s-upload-token').value.trim();
   const pm = parseInt(el('s-prefix-max').value, 10);
   if (pm >= 4 && pm <= 64) {
     state.settings.prefixAlignMax = pm;
@@ -180,6 +182,7 @@ export function updateBackendVis() {
   const v = el('s-upload-backend').value;
   el('s-filehost-opts').style.display = v === 'filehost' ? '' : 'none';
   el('s-imgur-opts').style.display    = v === 'imgur'    ? '' : 'none';
+  el('s-cathode-opts').style.display  = v === 'cathode'  ? '' : 'none';
 }
 
 // ─── Port warning ─────────────────────────────────────────────────────────────

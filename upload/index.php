@@ -67,8 +67,28 @@ function upload_error_message(int $code): string
     }
 }
 
+// Extensions a browser could render as an active document (scripts run in
+// it). Stored with an extra ".txt" so even a misconfigured web server serves
+// them as plain text. The proxy configs' sandbox CSP is the main defence.
+const ACTIVE_EXTS = ['html', 'htm', 'xhtml', 'xht', 'shtml', 'svg', 'svgz',
+    'xml', 'xsl', 'xslt', 'js', 'mjs', 'php', 'phtml', 'phar', 'pht'];
+
+function check_token(): void
+{
+    $want = UploadConfig::UPLOAD_TOKEN;
+    if ($want === '') {
+        json_response(403, ['error' => 'Uploads are disabled: set UPLOAD_TOKEN in upload/config.php.']);
+    }
+    $got = $_SERVER['HTTP_X_CATHODE_TOKEN'] ?? '';
+    if (!is_string($got) || !hash_equals($want, $got)) {
+        json_response(403, ['error' => 'Wrong or missing upload token (Settings → Upload).']);
+    }
+}
+
 function handle_upload(): void
 {
+    check_token();
+
     if (!isset($_FILES['file'])) {
         // A missing $_FILES with a non-empty Content-Length usually means
         // post_max_size was exceeded and PHP dropped the whole request
@@ -101,7 +121,9 @@ function handle_upload(): void
         json_response(500, ['error' => 'Could not create storage directory.']);
     }
 
-    $ext      = substr(ext_by_path($file['name']), 0, UploadConfig::MAX_EXT_LEN);
+    $ext      = preg_replace('/[^A-Za-z0-9.]/', '', substr(ext_by_path($file['name']), 0, UploadConfig::MAX_EXT_LEN));
+    $last     = strtolower(substr(strrchr('.'.$ext, '.'), 1));
+    if (in_array($last, ACTIVE_EXTS, true)) $ext .= '.txt';
     $keepName = !empty($_POST['keep_name']);
     $base     = null;
     if ($keepName) {
@@ -131,7 +153,9 @@ function handle_upload(): void
         ])."\n", FILE_APPEND | LOCK_EX);
     }
 
-    $url = UploadConfig::siteUrl().'/'.UploadConfig::PUBLIC_PATH.rawurlencode($name);
+    // Without BASE_URL the URL is root-relative and the client resolves it
+    // against its own location, so a forged Host header can't change it.
+    $url = rtrim(UploadConfig::BASE_URL, '/').'/'.UploadConfig::PUBLIC_PATH.rawurlencode($name);
     json_response(200, ['url' => $url]);
 }
 

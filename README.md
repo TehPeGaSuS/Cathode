@@ -229,6 +229,12 @@ served as static files, with PHP execution disabled** — uploaded content is
 untrusted. See the `proxy/` configs for ready-to-use examples of both parts
 (search for "Built-in uploads" in each file).
 
+Keep the `Content-Security-Policy` header those examples set on
+`upload/files/`. Uploads are served from Cathode's own origin, so without it
+an uploaded HTML or SVG file could run scripts there, read a remembered relay
+password and take over your WeeChat. As a fallback, the backend also stores
+such files with an extra `.txt` extension.
+
 ### 3. Configure limits
 
 Edit `upload/config.php` — max file size, retention window, etc. Two things
@@ -242,14 +248,28 @@ to double check:
   `php.ini` — make sure you're editing the one your **web server** actually
   loads, not just the CLI one (`php --ini` only shows the CLI config).
 
-### 4. Enable it in Cathode
+### 4. Set an upload token
+
+Uploads are refused until `UPLOAD_TOKEN` in `upload/config.php` is set:
+
+```bash
+openssl rand -hex 24
+```
+
+Paste the same value into Cathode's **Settings → Upload → Upload token**
+(it's stored in the browser and sent in an `X-Cathode-Token` header).
+
+Uploads come back as root-relative URLs that Cathode completes from its own
+address. Set `BASE_URL` in `upload/config.php` if you want a fixed one.
+
+### 5. Enable it in Cathode
 
 ```js
 // config.js
 uploadBackend: 'cathode',
 ```
 
-### 5. Purge old files
+### 6. Purge old files
 
 Uploads are **not** deleted automatically — run the `purge` command
 periodically (e.g. via cron) to enforce the retention window from

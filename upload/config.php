@@ -15,6 +15,15 @@ class UploadConfig
     // proper "too large" response below.
     const MAX_FILESIZE = 10;
 
+    // Shared secret required for every upload (sent by Cathode in the
+    // X-Cathode-Token header; enter the same value in Settings → Upload).
+    // Empty = uploads refused. Generate one with: openssl rand -hex 24
+    const UPLOAD_TOKEN = '';
+
+    // Optional absolute site URL, e.g. 'https://cathode.example.com'. Leave
+    // empty to return root-relative URLs, which Cathode resolves itself.
+    const BASE_URL = '';
+
     // Retention window, in days. Purging only happens when the `purge`
     // CLI command runs (see README's cron example); nothing here is
     // automatic on its own.
@@ -43,9 +52,4 @@ class UploadConfig
     // disable logging entirely.
     const LOG_PATH = null;
 
-    public static function siteUrl(): string
-    {
-        $proto = ($_SERVER['HTTPS'] ?? 'off') === 'on' ? 'https' : 'http';
-        return "$proto://{$_SERVER['HTTP_HOST']}";
-    }
 }

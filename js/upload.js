@@ -1,7 +1,7 @@
 import { state } from './state.js';
 
 const el  = id => document.getElementById(id);
-const esc = s  => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const esc = s  => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 
 // ─── Upload dispatch ──────────────────────────────────────────────────────────
 export async function uploadFile(file) {
@@ -14,7 +14,7 @@ export async function uploadFile(file) {
   setUploadState('uploading');
   try {
     let url;
-    if (backend === 'cathode') url = await uploadToCathode(file);
+    if (backend === 'cathode') url = await uploadToCathode(file, s.uploadToken);
     else if (backend === 'filehost') url = await uploadToFilehost(file, s.filehostUrl);
     else if (backend === 'imgur') url = await uploadToImgur(file, s.imgurClientId);
 
@@ -37,17 +37,20 @@ export async function uploadFile(file) {
 // Cathode's own bundled upload backend (see upload/index.php). Always
 // relative to Cathode's own origin/path, so it works regardless of what
 // domain or subpath Cathode is deployed at.
-async function uploadToCathode(file) {
+async function uploadToCathode(file, token) {
+  if (!token) throw new Error('Upload token not set in Settings.');
   const form = new FormData();
   form.append('file', file, file.name);
-  const res  = await fetch('upload/', { method: 'POST', body: form });
+  const res  = await fetch('upload/', {
+    method: 'POST', body: form, headers: { 'X-Cathode-Token': token },
+  });
   const text = await res.text();
   let data;
   try { data = JSON.parse(text); }
   catch { throw new Error(summarizeUnexpectedResponse(text)); }
   if (!res.ok || data.error) throw new Error(data.error || `Server returned ${res.status}`);
   if (!data.url) throw new Error('Server response was missing a URL.');
-  return data.url;
+  return new URL(data.url, location.href).href;   // server may send a root-relative URL
 }
 
 async function uploadToFilehost(file, baseUrl) {

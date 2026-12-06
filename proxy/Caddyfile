@@ -19,6 +19,9 @@ cathode.example.com {
     handle /upload/files/* {
         # Uploaded files are untrusted content — always serve as static,
         # never execute. No php_fastcgi directive here, on purpose.
+        # Anything opened from here (HTML, SVG, …) runs sandboxed in an
+        # opaque origin: no scripts, no access to Cathode's storage or /api.
+        header Content-Security-Policy "sandbox; default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'"
         file_server
     }
     handle /upload/* {
