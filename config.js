@@ -13,8 +13,8 @@
 window.CATHODE_CONFIG = {
 
   // ── Notifications ─────────────────────────────────────────────────────────
-  // The relay API doesn't expose WeeChat's per-buffer notify setting, so
-  // Cathode can't read it directly. Use these flags as a workaround.
+  // WeeChat ≥ 5.0.0 sends each buffer's notify setting and Cathode follows
+  // it. With older relays these flags are used as a workaround.
   //
   // notifyServerBuffers: false — suppress notifications from IRC server buffers
   //   (type=server). Set to false if your server buffers are set to

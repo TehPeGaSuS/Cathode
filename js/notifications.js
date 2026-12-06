@@ -8,11 +8,13 @@ export function maybeNotify(buf, line, activateBufferFn) {
   // Buffer-level notify gate.
   // WeeChat's buffer.notify setting only gates the hotlist — it does NOT affect
   // line.highlight or line.notify_level, so we implement our own gate here.
-  // The relay API doesn't expose buffer.notify, so we use config flags instead.
+  // WeeChat ≥ 5.0.0 sends buffer.notify (none/highlight/message/all); older
+  // relays don't, and then the notifyServerBuffers config flag is used.
   const lv   = buf.local_variables || {};
   const type = lv.type || '';
   const cfg  = window.CATHODE_CONFIG || {};
-  if (type === 'server' && cfg.notifyServerBuffers === false) return;
+  if (buf.notify === 'none') return;
+  if (buf.notify === undefined && type === 'server' && cfg.notifyServerBuffers === false) return;
 
   // Detect highlight — check all three sources WeeChat may use
   const tags      = Array.isArray(line.tags) ? line.tags : [];
@@ -23,6 +25,7 @@ export function maybeNotify(buf, line, activateBufferFn) {
     || tags.includes('notify_private');
 
   if (!isHL && !isPrivate) return;
+  if (buf.notify === 'highlight' && !isHL) return;
 
   // Suppress only when tab is visible AND the user is on this exact buffer
   const focused = document.visibilityState === 'visible'

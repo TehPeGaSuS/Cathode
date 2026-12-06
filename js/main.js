@@ -1,5 +1,6 @@
 import { state, saveSettings }                      from './state.js';
 import { cryptoAvailable, sealPassword, openPassword } from './auth.js';
+import { onInputTyping } from './typing.js';
 import { initTheme, toggleTheme,
          openSettings, closeSettings,
          saveSettingsPanel, updateBackendVis,
@@ -112,6 +113,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // ── Chat input ────────────────────────────────────────────────────────────
   el('send-btn')  .addEventListener('click',   () => sendInput(wsSend));
   el('chat-input').addEventListener('keydown', e  => onInputKey(e, wsSend));
+  el('chat-input').addEventListener('input',   () => onInputTyping(wsSend));
   el('tab-complete-btn').addEventListener('click', triggerTabComplete);
 
   // ── Smart filter ──────────────────────────────────────────────────────────

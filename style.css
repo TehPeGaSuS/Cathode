@@ -1098,6 +1098,20 @@ body.dim-joins .msg-joinpart { opacity: 0.5; }
 .btn-primary.btn-danger { background: var(--status-disc); border-color: var(--status-disc); color: #fff; }
 
 /* ─── Input bar ──────────────────────────────────────────────────────────── */
+#typing-bar {
+  display: none;
+  flex-shrink: 0;
+  padding: 2px 12px;
+  font-size: 11px;
+  font-style: italic;
+  color: var(--fg-dim);
+  background: var(--bg-panel);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#typing-bar.show { display: block; }
+
 #inputbar {
   display: flex;
   align-items: center;

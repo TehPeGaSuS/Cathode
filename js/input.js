@@ -1,6 +1,7 @@
 import { state } from './state.js';
 import { rewriteOpeningCommand } from './actions.js';
 import { activateBuffer } from './buffers.js';
+import { onInputSent } from './typing.js';
 
 const el = id => document.getElementById(id);
 
@@ -54,6 +55,7 @@ export function sendInput(wsSend) {
   // Cathode switches to the new buffer itself once it opens.
   const command = rewriteOpeningCommand(text, buf, activateBuffer);
   wsSend({ request: 'POST /api/input', body: { buffer_name: buf.name, command } });
+  onInputSent(buf, text, wsSend);
   el('chat-input').value = '';
 }
 

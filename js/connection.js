@@ -5,7 +5,9 @@ import {
   onBufOpened, onBufUpdated, onBufCleared, onBufClosed,
   onLineAdded, onLineChanged, onNickAdded, onNickRemoved, onGroupChanged,
   onBufNumbers, onOlderLines, collectNicks, rebuildBufList, activateBuffer, clearBufList,
+  onLineRemoved, onLinesFiltered, onRefetchedLines, allInWeechat,
 } from './buffers.js';
+import { onTypingNick, onTypingReset, typingUnsupported, resetTypingSupport } from './typing.js';
 import { handshake, buildAuth, cryptoAvailable, sealPassword, forgetPassword } from './auth.js';
 
 const el = id => document.getElementById(id);
@@ -270,9 +272,15 @@ function dispatch(msg) {
     onOlderLines(msg.request_id.slice(6), msg.body_type === 'lines' ? msg.body : []);
     return;
   }
+  if (typeof msg.request_id === 'string' && msg.request_id.startsWith('refetch:')) {
+    onRefetchedLines(msg.request_id.slice(8), msg.body_type === 'lines' ? msg.body : []);
+    return;
+  }
 }
 
 function handleError(msg) {
+  // POST /api/typing needs WeeChat ≥ 5.0.0: stop sending, quietly
+  if (msg.request_id === 'typing') { if (msg.code === 404) typingUnsupported(); return; }
   // Don't leave "fetching…" stuck if the older-lines request failed
   if (typeof msg.request_id === 'string' && msg.request_id.startsWith('older:'))
     onOlderLines(msg.request_id.slice(6), []);
@@ -303,7 +311,13 @@ function handleEvent(msg) {
     case 'buffer_merged':
     case 'buffer_unmerged':
     case 'buffer_hidden':
-    case 'buffer_unhidden':         onBufUpdated(msg.body); break;
+    case 'buffer_unhidden':
+    case 'buffer_notify_changed':
+    case 'buffer_day_change_changed': onBufUpdated(msg.body); break;
+    case 'buffer_lines_filtered':   onBufUpdated(msg.body); onLinesFiltered(msg.buffer_id); break;
+    case 'buffer_line_removed':     onLineRemoved(msg.buffer_id, msg.body); break;
+    case 'typing_nick_changed':     onTypingNick(msg.buffer_id, msg.body); break;
+    case 'typing_buffer_reset':     onTypingReset(msg.buffer_id); break;
     case 'buffer_cleared':          onBufCleared(msg.buffer_id); break;
     case 'buffer_line_added':       onLineAdded(msg.buffer_id, msg.body); break;
     case 'buffer_line_data_changed': onLineChanged(msg.buffer_id, msg.body); break;
@@ -325,6 +339,7 @@ function handleEvent(msg) {
 
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
 function onConnected() {
+  resetTypingSupport();
   setStatus('connected', 'CONNECTED');
   updateWakeLock();
   // No notification prompt here: it's switched on from Settings, by a tap
@@ -332,7 +347,8 @@ function onConnected() {
   // typed in the WeeChat terminal sends a full buffer object here.
   wsSend([
     { request: `GET /api/buffers?lines=-${INIT_LINES}&nicks=true&colors=ansi`, request_id: 'init' },
-    { request: 'POST /api/sync', body: { nicks: true, input: false, colors: 'ansi' } }
+    // typing: WeeChat ≥ 5.0.0, older relays ignore it
+    { request: 'POST /api/sync', body: { nicks: true, input: false, typing: true, colors: 'ansi' } }
   ]);
   startPing();
 }
@@ -357,7 +373,7 @@ function handleInit(msg) {
     const id = parseId(buf.id) ?? buf.id;
     const lines = buf.lines || [];
     state.buffers.set(id, { ...buf, id, lines, nicks, unread:0, highlight:0,
-      ...readMarker(buf), allLoaded: lines.length < INIT_LINES });
+      ...readMarker(buf), allLoaded: lines.length < INIT_LINES || allInWeechat(buf, lines) });
   }
   setConnecting(false);
   el('disconnect-btn').style.display = '';

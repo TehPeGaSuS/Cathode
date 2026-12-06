@@ -5,6 +5,7 @@ import { renderMessages, renderChatHeader, hideNewMsgBanner, appendLine, hideFil
 import { maybeNotify, updateTitle } from './notifications.js';
 import { closeDrawer, onLongPress, isNarrow } from './layout.js';
 import { openNickSheet, matchesPending, openBufferSheet, closeBuffer } from './actions.js';
+import { renderTyping } from './typing.js';
 
 const el  = id => document.getElementById(id);
 const esc = s  => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -26,7 +27,7 @@ export function onBufOpened(buf) {
   const all   = buf.lines || [];
   const lines = all.slice(-MAX_LINES);
   state.buffers.set(id, { ...buf, id, lines, nicks, unread:0, highlight:0, ...readMarker(buf),
-                          allLoaded: lines.length === all.length });
+                          allLoaded: lines.length === all.length || allInWeechat(buf, lines) });
   rebuildBufList();
   // A /join or /query sent from Cathode: switch to it here (WeeChat itself
   // was told -noswitch)
@@ -113,6 +114,44 @@ function countsAsUnread(line) {
   if (!line.displayed && hideFiltered()) return false;
   if (line.highlight) return true;
   return line.notify_level >= 1;
+}
+
+// lines_count (WeeChat ≥ 5.0.0): every line WeeChat holds, filtered or not.
+// Having that many means there's nothing older to fetch.
+export function allInWeechat(buf, lines) {
+  return typeof buf.lines_count === 'number' && lines.length >= buf.lines_count;
+}
+
+// buffer_line_removed (WeeChat ≥ 5.0.0): the last line of a free-content
+// buffer was deleted; the body is that line.
+export function onLineRemoved(rawId, line) {
+  if (!line) return;
+  const id = parseId(rawId);
+  const b  = state.buffers.get(id);
+  if (!b) return;
+  const n = b.lines.length;
+  b.lines = b.lines.filter(l => String(l.id) !== String(line.id));
+  if (b.lines.length !== n && state.activeBufferId === id) renderMessages(b, /* keepScroll */ true);
+}
+
+// buffer_lines_filtered (WeeChat ≥ 5.0.0): /filter changed, so the
+// "displayed" flag of lines already here is stale. Fetch them again.
+export function onLinesFiltered(rawId) {
+  const b = state.buffers.get(parseId(rawId));
+  if (!b || b.type === 'free') return;
+  const want = Math.max(b.lines.length, 50);
+  wsSend({ request: `GET /api/buffers/${b.id}/lines?lines=-${want}&colors=ansi`,
+           request_id: 'refetch:' + b.id });
+}
+
+export function onRefetchedLines(rawId, lines) {
+  const b = state.buffers.get(parseId(rawId));
+  if (!b || !lines) return;
+  // Keep lines that arrived after the request was sent
+  const lastId = lines.length ? String(lines.at(-1).id) : null;
+  const i      = lastId == null ? -1 : b.lines.findIndex(l => String(l.id) === lastId);
+  b.lines = lines.concat(i >= 0 ? b.lines.slice(i + 1) : []);
+  if (state.activeBufferId === b.id) renderMessages(b, /* keepScroll */ true);
 }
 
 // buffer_line_data_changed: a line was updated in place (same id).
@@ -395,6 +434,7 @@ export function activateBuffer(id) {
   // Hidden buffers are only listed while active, so the list changes shape
   if (buf.hidden || (prevBuf && prevBuf.hidden)) rebuildBufList(); else paintNode(id);
   renderChatHeader();
+  renderTyping();
   renderMessages(buf);
   renderNicklist(buf);
   hideNewMsgBanner();
@@ -446,6 +486,7 @@ export function onOlderLines(rawId, lines) {
   // idx < 0: our oldest line isn't in WeeChat's window any more — nothing to add
   const older   = idx > 0 ? lines.slice(0, idx) : [];
   if (lines.length < b.olderWanted || !older.length) b.allLoaded = true;
+  if (allInWeechat(b, b.lines.concat(older))) b.allLoaded = true;
   if (older.length) {
     b.lines = older.concat(b.lines);
     b.cap   = b.lines.length;

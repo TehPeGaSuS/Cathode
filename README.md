@@ -71,6 +71,12 @@ Drop three files on a web server and go.
 
 ## Everyday features
 
+- **Typing notifications** _(WeeChat ≥ 5.0.0)_ — "alice is typing…" above
+  the input, and your own typing is passed to WeeChat (it reaches IRC only if
+  `irc.look.typing_status_self` is on)
+- **Follows WeeChat ≥ 5.0.0 changes** — lines deleted from free-content
+  buffers disappear, `/filter` changes reload the affected buffer, and
+  notifications respect each buffer's notify level (`/buffer set notify …`)
 - **Older lines** — 200 lines per buffer are loaded on connect; scrolling to
   the top fetches 300 more at a time (or press *fetch more lines*)
 - **Search** — ⋮ → Search on phones, SEARCH or Ctrl+Shift+F on desktop.
