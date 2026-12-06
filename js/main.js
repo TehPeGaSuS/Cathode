@@ -1,4 +1,5 @@
-import { state }                                    from './state.js';
+import { state, saveSettings }                      from './state.js';
+import { cryptoAvailable, sealPassword, openPassword } from './auth.js';
 import { initTheme, toggleTheme,
          openSettings, closeSettings,
          saveSettingsPanel, updateBackendVis,
@@ -50,9 +51,25 @@ document.addEventListener('DOMContentLoaded', () => {
   if (s.host) el('host').value                = s.host;
   if (s.port) el('port').value                = s.port;
   if (s.tls  !== undefined) el('tls').checked = s.tls;
-  if (s.rememberPass) {
+  // Remembered passwords are stored encrypted (js/auth.js); one saved in
+  // clear by an older Cathode is moved over, or dropped where WebCrypto
+  // isn't available (plain-HTTP pages).
+  if (!cryptoAvailable()) {
+    el('remember-pass').disabled = true;
+    el('remember-note').style.display = '';
+  }
+  if (s.pass !== undefined) {
+    const legacy = s.pass;
+    delete s.pass;
+    if (s.rememberPass && legacy && cryptoAvailable()) {
+      sealPassword(legacy).then(sealed => { s.passEnc = sealed; saveSettings(); }).catch(() => {});
+      el('password').value = legacy;
+    }
+    saveSettings();
+  }
+  if (s.rememberPass && cryptoAvailable()) {
     el('remember-pass').checked = true;
-    if (s.pass) el('password').value = s.pass;
+    if (s.passEnc) openPassword(s.passEnc).then(pw => { if (pw && !el('password').value) el('password').value = pw; });
   }
   if (s.prefixAlignMax) state.prefixAlignMax  = s.prefixAlignMax;
   updateUploadButtonVisibility();
@@ -75,7 +92,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // ── Connection ────────────────────────────────────────────────────────────
   el('connect-btn')   .addEventListener('click', connect);
   el('disconnect-btn').addEventListener('click', confirmDisconnect);
-  ['host','port','password'].forEach(id =>
+  ['host','port','password','totp'].forEach(id =>
     el(id).addEventListener('keydown', e => { if (e.key === 'Enter') connect(); })
   );
   el('port').addEventListener('input', checkPort);

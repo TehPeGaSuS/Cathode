@@ -27,9 +27,14 @@ Drop three files on a web server and go.
 - **WeeChat ≥ 4.5.0** with the relay plugin enabled and the **api** protocol configured
   (the api relay exists since 4.3.0, but passing the password in the WebSocket
   subprotocol and batching requests — both used by Cathode — need 4.5.0)
-- No TOTP: WeeChat only accepts the one-time code in an `x-weechat-totp`
-  header, which browsers can't set on a WebSocket, so leave
-  `relay.network.totp_secret` empty
+- TOTP (`relay.network.totp_secret`) needs WeeChat ≥ 5.0.0, the first
+  version that takes the one-time code in the WebSocket subprotocol (browsers
+  can't set the `x-weechat-totp` header). With TOTP on, Cathode can't
+  reconnect by itself: it asks for a new code after a drop
+- Serve Cathode over HTTPS (or from localhost): the hashed login and the
+  encrypted remembered password need the browser's WebCrypto, which isn't
+  available on plain-HTTP pages. There Cathode falls back to a plain-text
+  login and won't remember the password
 - A web server to serve the three static files (nginx, Caddy, Apache, or even
   `python3 -m http.server`)
 - A domain + TLS cert for production use (certbot/Let's Encrypt recommended)
@@ -186,6 +191,10 @@ All three configs follow the same pattern:
 ### 3. Open in browser
 
 Navigate to your domain. Enter the WeeChat relay host/port and password.
+"Remember password" stores it encrypted with a browser-held key that can't be
+exported (AES-GCM, key in IndexedDB), so only ciphertext is in
+`localStorage`. That keeps it out of storage dumps, backups and synced
+profiles; it can't stop script already running on Cathode's own origin.
 If you're using the reverse proxy setup, the host is your domain and the
 port is 443 — the proxy forwards `/api` internally.
 
@@ -327,9 +336,15 @@ protocol introduced in WeeChat 4.3.0, alongside the older binary `weechat`
 relay protocol that Glowing Bear was built on.
 
 On connect, Cathode:
-1. Opens a WebSocket to `wss://host:port/api` with the password encoded in
-   the `Sec-WebSocket-Protocol` header (the only header the browser WebSocket
-   API allows you to set)
+1. Asks the relay which login methods it accepts (`POST /api/handshake`),
+   then opens a WebSocket to `wss://host:port/api` with the login in the
+   `Sec-WebSocket-Protocol` header (the only header the browser WebSocket
+   API allows you to set). The password is sent hashed with the strongest
+   algorithm the relay allows (PBKDF2-SHA512 by default) and a timestamp, so
+   it never crosses the wire or lands in a proxy log; that hash expires after
+   `relay.network.time_window` seconds (default 5), so the device clock must
+   be roughly right
+
 2. Sends a batched request: fetch all buffers with last 200 lines and nicks,
    then subscribe to real-time events
 3. Listens for push events (`buffer_line_added`, `buffer_opened`,

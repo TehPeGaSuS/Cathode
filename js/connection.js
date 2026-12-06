@@ -6,6 +6,7 @@ import {
   onLineAdded, onLineChanged, onNickAdded, onNickRemoved, onGroupChanged,
   onBufNumbers, onOlderLines, collectNicks, rebuildBufList, activateBuffer, clearBufList,
 } from './buffers.js';
+import { handshake, buildAuth, cryptoAvailable, sealPassword, forgetPassword } from './auth.js';
 
 const el = id => document.getElementById(id);
 
@@ -73,20 +74,59 @@ export function connect() {
   connectTo(host, port, pass, tls);
 }
 
-function connectTo(host, port, pass, tls) {
+async function connectTo(host, port, pass, tls) {
   current = { host, port, pass, tls };
   const hostFmt = (host.includes(':') && !host.startsWith('[')) ? `[${host}]` : host;
   const url     = `${tls ? 'wss' : 'ws'}://${hostFmt}:${port}/api`;
+  const retrying = reconnect.enabled;
 
   hideConnError();
   setConnecting(true);
 
+  // Ask the relay how to log in (hash algorithm, TOTP) on every attempt: a
+  // hashed login carries a timestamp, so it can't be reused anyway.
+  let hs, auth;
+  try {
+    hs = await handshake(host, port, tls);
+  } catch {
+    if (retrying) { setConnecting(false); scheduleReconnect(host, port, pass, tls); return; }
+    failConnect(location.protocol === 'https:' && !tls
+      ? 'Secure connection error — cannot connect to an unencrypted relay (ws://) from an HTTPS page.'
+      : 'Could not reach the relay. Check host, port, TLS, and relay config.');
+    return;
+  }
+  const totp = el('totp').value.trim();
+  if (hs.totp) {
+    el('totp-field').style.display = '';
+    if (retrying) {
+      // A one-time code can't be reused, so a reconnect needs the user
+      reconnect.enabled = false;
+      setConnecting(false);
+      setStatus('disconnected', 'DISCONNECTED');
+      resetToConnectScreen();
+      showConnError('Connection lost. Enter a new one-time code to reconnect.');
+      el('totp').focus();
+      return;
+    }
+    if (!/^\d{6}$/.test(totp)) {
+      failConnect('This relay needs a 6-digit one-time code (TOTP).');
+      el('totp').focus();
+      return;
+    }
+  }
+  try {
+    auth = await buildAuth(pass, hs);
+  } catch (e) {
+    reconnect.enabled = false;
+    failConnect(e.message);
+    return;
+  }
+  const protocols = ['api.weechat', `base64url.bearer.authorization.weechat.${auth}`];
+  if (hs.totp) protocols.push(`totp.weechat.${totp}`);
+
   let ws;
   try {
-    ws = new WebSocket(url, [
-      'api.weechat',
-      `base64url.bearer.authorization.weechat.${buildAuth(pass)}`
-    ]);
+    ws = new WebSocket(url, protocols);
   } catch (e) {
     setConnecting(false);
     showConnError(`Could not open WebSocket: ${e.message}`);
@@ -105,11 +145,18 @@ function connectTo(host, port, pass, tls) {
     state.connected = true;
     reconnect.enabled = true;
     reconnect.backoff = INITIAL_BACKOFF;
-    const rememberPass = el('remember-pass').checked;
-    Object.assign(state.settings, {
-      host, port, tls, rememberPass,
-      pass: rememberPass ? pass : undefined,
-    });
+    el('totp').value = '';   // used up
+    const rememberPass = el('remember-pass').checked && cryptoAvailable();
+    Object.assign(state.settings, { host, port, tls, rememberPass });
+    delete state.settings.pass;   // never kept in clear any more
+    if (rememberPass) {
+      sealPassword(pass)
+        .then(sealed => { state.settings.passEnc = sealed; saveSettings(); })
+        .catch(() => { delete state.settings.passEnc; saveSettings(); });
+    } else {
+      delete state.settings.passEnc;
+      forgetPassword();
+    }
     saveSettings();
     onConnected();
   };
@@ -125,10 +172,13 @@ function connectTo(host, port, pass, tls) {
   ws.onerror = () => {
     clearTimeout(timer);
     setConnecting(false);
+    if (!reconnect.enabled) setStatus('disconnected', 'DISCONNECTED');
     if (location.protocol === 'https:' && !tls) {
       showConnError('Secure connection error — cannot connect to an unencrypted relay (ws://) from an HTTPS page.');
     } else if (!reconnect.enabled) {
-      showConnError('WebSocket error. Check host, port, TLS, and relay config.');
+      showConnError(hs.algo !== 'plain'
+        ? 'Login refused or connection failed. Check the password; hashed logins also need this device\'s clock within relay.network.time_window seconds of the relay\'s.'
+        : 'WebSocket error. Check host, port, TLS, and relay config.');
     }
   };
 
@@ -208,17 +258,6 @@ function onWake() {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') onWake(); });
 window.addEventListener('online', onWake);
-
-// ─── Auth ─────────────────────────────────────────────────────────────────────
-// WeeChat base64url-decodes this and compares the bytes against the UTF-8
-// password, so encode as UTF-8 first (btoa alone throws on non-Latin-1 chars
-// and encodes Latin-1 chars as single bytes).
-function buildAuth(pw) {
-  const bytes = new TextEncoder().encode('plain:' + pw);
-  let bin = '';
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
-}
 
 // ─── Message dispatch ─────────────────────────────────────────────────────────
 function dispatch(msg) {
@@ -352,24 +391,31 @@ export function onDisconnected(userInitiated = true) {
   el('disconnect-btn').style.display = 'none';
   // Only return to connect screen on explicit user disconnect or first-time failure
   // On auto-reconnect we stay on the chat screen showing the status
-  if (userInitiated) {
-    showScreen('connect');
-    state.buffers.clear();
-    state.activeBufferId  = null;
-    state.scroll.pinned   = true;
-    state.scroll.newCount = 0;
-    clearBufList();
-    el('messages').innerHTML    = '';
-    el('nicklist').innerHTML    = '';
-    const banner = document.getElementById('new-msg-banner');
-    if (banner) banner.remove();
-  }
+  if (userInitiated) resetToConnectScreen();
+}
+
+function resetToConnectScreen() {
+  showScreen('connect');
+  state.buffers.clear();
+  state.activeBufferId  = null;
+  state.scroll.pinned   = true;
+  state.scroll.newCount = 0;
+  clearBufList();
+  el('messages').innerHTML    = '';
+  el('nicklist').innerHTML    = '';
+  const banner = document.getElementById('new-msg-banner');
+  if (banner) banner.remove();
 }
 
 // ─── UI helpers (connection-screen) ──────────────────────────────────────────
 function showConnError(msg) {
   el('conn-error').textContent   = msg;
   el('conn-error').style.display = 'block';
+}
+function failConnect(msg) {
+  setConnecting(false);
+  setStatus('disconnected', 'DISCONNECTED');
+  showConnError(msg);
 }
 function hideConnError() { el('conn-error').style.display = 'none'; }
 

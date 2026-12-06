@@ -64,6 +64,11 @@
           </div>
         </div>
 
+        <div class="field" id="totp-field" style="display:none">
+          <label for="totp">ONE-TIME CODE (TOTP)</label>
+          <input id="totp" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="123456">
+        </div>
+
         <label class="checkbox-row">
           <input id="tls" type="checkbox" checked>
           USE TLS (wss://)
@@ -73,6 +78,7 @@
         <label class="checkbox-row">
           <input id="remember-pass" type="checkbox">
           REMEMBER PASSWORD ON THIS DEVICE
+          <span id="remember-note" style="display:none"> — needs HTTPS</span>
         </label>
 
         <div id="conn-error"></div>
