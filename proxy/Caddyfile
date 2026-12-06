@@ -2,7 +2,8 @@
 #
 # This config does two things:
 #   1. Serves the Cathode static files at the root
-#   2. Proxies /api/* to WeeChat's relay (API protocol) with WebSocket support
+#   2. Personal instance only: proxies /api/* to your WeeChat relay (API
+#      protocol) with WebSocket support; delete that block on a public one
 #
 # Caddy handles TLS automatically (Let's Encrypt) when you use a real domain.
 # Replace cathode.example.com with your actual domain.
@@ -29,8 +30,13 @@ cathode.example.com {
         php_fastcgi unix//run/php/php8.3-fpm.sock  # adjust to your PHP version/socket
     }
 
-    # Proxy WeeChat relay API (REST + WebSocket)
-    # WeeChat listens on localhost:9000 — adjust if needed
+    # ══ PERSONAL INSTANCE ONLY: proxy /api to your own WeeChat ═══════════
+    # Lets Cathode reach a WeeChat relay on this machine through this
+    # domain (users then connect to this domain, port 443).
+    # DELETE THIS WHOLE BLOCK on a public instance, where every user
+    # connects straight to their own relay: there it would only publish
+    # this machine's relay to the internet.
+    # WeeChat listens on localhost:9000 here; adjust if needed.
     handle /api* {
         reverse_proxy localhost:9000 {
             # Pass the real client IP to WeeChat
@@ -44,6 +50,7 @@ cathode.example.com {
             }
         }
     }
+    # ══ end of personal-instance block ════════════════════════════════════
 
     # Security headers
     header {

@@ -177,9 +177,17 @@ cd Cathode && python3 -m http.server 8080
 
 ### 2. Set up a reverse proxy (recommended)
 
-For production you'll want a reverse proxy to handle TLS and serve both the
-static files and the WeeChat relay API under the same origin — this avoids
-mixed-content issues and makes self-signed certs unnecessary.
+For production you'll want a web server in front to handle TLS. What it
+should do depends on who uses your Cathode:
+
+- **Personal instance** (Cathode for your own WeeChat): it serves the static
+  files *and* proxies `/api` to your relay, so both share one origin. No
+  mixed-content issues, no self-signed certs, and you connect to your
+  domain on port 443.
+- **Public instance** (anyone connects to their own relay): it only serves
+  the static files (and uploads, if enabled). Users connect straight to
+  their relay's host and port. Delete the `/api` block: it would only
+  publish your own machine's relay.
 
 See the `proxy/` directory for ready-to-use configs:
 
@@ -191,8 +199,9 @@ See the `proxy/` directory for ready-to-use configs:
 
 All three configs follow the same pattern:
 - Serve static files at `/`
-- Proxy `/api*` to `localhost:9000` (your WeeChat relay port)
-- Handle WebSocket upgrade headers
+- Optional built-in uploads under `/upload/`
+- A fenced **personal instance only** block proxying `/api*` (with WebSocket
+  upgrades) to `localhost:9000`; remove it on a public instance
 
 ### 3. Open in browser
 
@@ -201,8 +210,8 @@ Navigate to your domain. Enter the WeeChat relay host/port and password.
 exported (AES-GCM, key in IndexedDB), so only ciphertext is in
 `localStorage`. That keeps it out of storage dumps, backups and synced
 profiles; it can't stop script already running on Cathode's own origin.
-If you're using the reverse proxy setup, the host is your domain and the
-port is 443 — the proxy forwards `/api` internally.
+On a personal instance with the `/api` proxy, the host is your domain and
+the port is 443; the proxy forwards `/api` internally.
 
 ---
 
