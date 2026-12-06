@@ -38,11 +38,11 @@ export async function uploadFile(file) {
 // relative to Cathode's own origin/path, so it works regardless of what
 // domain or subpath Cathode is deployed at.
 async function uploadToCathode(file, token) {
-  if (!token) throw new Error('Upload token not set in Settings.');
   const form = new FormData();
   form.append('file', file, file.name);
+  // Token only for instances that require one (UPLOAD_TOKEN in config.php)
   const res  = await fetch('upload/', {
-    method: 'POST', body: form, headers: { 'X-Cathode-Token': token },
+    method: 'POST', body: form, headers: token ? { 'X-Cathode-Token': token } : {},
   });
   const text = await res.text();
   let data;

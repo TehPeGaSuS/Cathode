@@ -263,16 +263,22 @@ to double check:
   `php.ini` — make sure you're editing the one your **web server** actually
   loads, not just the CLI one (`php --ini` only shows the CLI config).
 
-### 4. Set an upload token
+### 4. Open or private, and limits
 
-Uploads are refused until `UPLOAD_TOKEN` in `upload/config.php` is set:
+By default anyone who can reach Cathode can upload (a public instance). Each
+IP gets at most `RATE_LIMIT` uploads per `RATE_WINDOW` seconds (20 per hour
+by default; `RATE_PATH` must be outside the web root), and files go after
+`FILEAGE` days.
+
+For a private instance, set `UPLOAD_TOKEN` in `upload/config.php`:
 
 ```bash
 openssl rand -hex 24
 ```
 
-Paste the same value into Cathode's **Settings → Upload → Upload token**
-(it's stored in the browser and sent in an `X-Cathode-Token` header).
+and paste the same value into Cathode's **Settings → Upload → Upload token**
+(stored in the browser, sent in an `X-Cathode-Token` header). Uploads
+without it are then refused.
 
 Uploads come back as root-relative URLs that Cathode completes from its own
 address. Set `BASE_URL` in `upload/config.php` if you want a fixed one.

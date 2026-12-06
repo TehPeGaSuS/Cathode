@@ -76,18 +76,48 @@ const ACTIVE_EXTS = ['html', 'htm', 'xhtml', 'xht', 'shtml', 'svg', 'svgz',
 function check_token(): void
 {
     $want = UploadConfig::UPLOAD_TOKEN;
-    if ($want === '') {
-        json_response(403, ['error' => 'Uploads are disabled: set UPLOAD_TOKEN in upload/config.php.']);
-    }
+    if ($want === '') return;   // open uploads (public instance)
     $got = $_SERVER['HTTP_X_CATHODE_TOKEN'] ?? '';
     if (!is_string($got) || !hash_equals($want, $got)) {
         json_response(403, ['error' => 'Wrong or missing upload token (Settings → Upload).']);
     }
 }
 
+// At most RATE_LIMIT uploads per RATE_WINDOW seconds per client IP. One small
+// file per IP (named by a hash of it) holding recent upload times.
+function check_rate_limit(): void
+{
+    if (UploadConfig::RATE_LIMIT <= 0) return;
+    $dir = UploadConfig::RATE_PATH;
+    if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
+        json_response(500, ['error' => 'Could not create rate-limit directory.']);
+    }
+    $ip  = $_SERVER['REMOTE_ADDR'] ?? '-';
+    $fh  = fopen($dir.'/'.hash('sha256', $ip), 'c+');
+    if (!$fh || !flock($fh, LOCK_EX)) {
+        json_response(500, ['error' => 'Rate-limit check failed.']);
+    }
+    $now   = time();
+    $times = array_filter(array_map('intval', explode(',', stream_get_contents($fh))),
+                          fn($t) => $t > $now - UploadConfig::RATE_WINDOW);
+    if (count($times) >= UploadConfig::RATE_LIMIT) {
+        flock($fh, LOCK_UN);
+        fclose($fh);
+        $wait = (int)ceil((min($times) + UploadConfig::RATE_WINDOW - $now) / 60);
+        json_response(429, ['error' => "Too many uploads. Try again in $wait min."]);
+    }
+    $times[] = $now;
+    ftruncate($fh, 0);
+    rewind($fh);
+    fwrite($fh, implode(',', $times));
+    flock($fh, LOCK_UN);
+    fclose($fh);
+}
+
 function handle_upload(): void
 {
     check_token();
+    check_rate_limit();
 
     if (!isset($_FILES['file'])) {
         // A missing $_FILES with a non-empty Content-Length usually means
@@ -186,6 +216,11 @@ function purge_files(): void
     }
 
     printf("Purged %d file(s), %.2f MiB total.\n", $numDeleted, $totalSize);
+
+    // Rate-limit entries older than the window are useless
+    foreach (glob(UploadConfig::RATE_PATH.'/*') ?: [] as $f) {
+        if (is_file($f) && filemtime($f) < time() - UploadConfig::RATE_WINDOW) unlink($f);
+    }
 }
 
 // ── Dispatch ─────────────────────────────────────────────────────────────

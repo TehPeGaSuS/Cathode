@@ -15,10 +15,18 @@ class UploadConfig
     // proper "too large" response below.
     const MAX_FILESIZE = 10;
 
-    // Shared secret required for every upload (sent by Cathode in the
-    // X-Cathode-Token header; enter the same value in Settings → Upload).
-    // Empty = uploads refused. Generate one with: openssl rand -hex 24
+    // Optional shared secret for a private instance: when set, every upload
+    // must carry it (Cathode sends it in the X-Cathode-Token header; enter the
+    // same value in Settings → Upload). Empty = anyone can upload, which is
+    // what a public instance wants. Generate one with: openssl rand -hex 24
     const UPLOAD_TOKEN = '';
+
+    // Per-IP upload limit: at most RATE_LIMIT uploads per RATE_WINDOW
+    // seconds (0 = no limit). RATE_PATH holds one tiny file per recent
+    // uploader; keep it OUTSIDE the web root.
+    const RATE_LIMIT  = 20;
+    const RATE_WINDOW = 3600;
+    const RATE_PATH   = '/tmp/cathode-ratelimit';
 
     // Optional absolute site URL, e.g. 'https://cathode.example.com'. Leave
     // empty to return root-relative URLs, which Cathode resolves itself.
