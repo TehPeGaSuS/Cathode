@@ -3,7 +3,9 @@ import { notificationsEnabled } from './settings.js';
 
 export function maybeNotify(buf, line, activateBufferFn) {
   if (!line) return;
-  if (!notificationsEnabled()) return;   // Settings → Notifications
+  const wantPopup = notificationsEnabled();   // Settings → Notifications
+  const wantSound = state.settings.sound === true;
+  if (!wantPopup && !wantSound) return;
 
   // Buffer-level notify gate.
   // WeeChat's buffer.notify setting only gates the hotlist — it does NOT affect
@@ -31,6 +33,8 @@ export function maybeNotify(buf, line, activateBufferFn) {
   const focused = document.visibilityState === 'visible'
     && state.activeBufferId === buf.id;
   if (focused) return;
+  if (wantSound) beep();
+  if (!wantPopup) return;
 
   const bufName   = buf.short_name || buf.name || '?';
   const stripAnsi = s => (s || '').replace(/\x1b\[[0-9;]*m/g, '').trim();
@@ -75,4 +79,27 @@ export function updateTitle() {
   const anyUnread = [...state.buffers.values()].some(b => b.id !== state.activeBufferId && b.unread > 0);
   const dot = document.getElementById('drawer-dot');
   if (dot) dot.className = hot.length ? 'hot' : anyUnread ? 'unread' : '';
+}
+
+// ─── Sound ───────────────────────────────────────────────────────────────────
+// A short two-tone chime made with WebAudio (no sound file to ship), at most
+// once every 2 s so a burst of messages doesn't turn into a buzz.
+let audioCtx = null, lastBeep = 0;
+function beep() {
+  const now = Date.now();
+  if (now - lastBeep < 2000) return;
+  lastBeep = now;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = audioCtx.currentTime;
+    for (const [freq, at] of [[880, 0], [1320, 0.12]]) {
+      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, t + at);
+      gain.gain.exponentialRampToValueAtTime(0.15, t + at + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.18);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(t + at); osc.stop(t + at + 0.2);
+    }
+  } catch {}
 }

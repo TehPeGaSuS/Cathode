@@ -27,7 +27,8 @@ export function onBufOpened(buf) {
   const all   = buf.lines || [];
   const lines = all.slice(-MAX_LINES);
   state.buffers.set(id, { ...buf, id, lines, nicks, unread:0, highlight:0, ...readMarker(buf),
-                          allLoaded: lines.length === all.length || allInWeechat(buf, lines) });
+                          allLoaded: lines.length === all.length || allInWeechat(buf, lines),
+                          lastActivity: Date.now() });   // just opened: not quiet
   rebuildBufList();
   // A /join or /query sent from Cathode: switch to it here (WeeChat itself
   // was told -noswitch)
@@ -92,6 +93,11 @@ export function onLineAdded(rawId, line) {
   }
 
   b.lines.push(line);
+  if (isActivity(line)) {
+    const wasQuiet = isQuiet(b);
+    b.lastActivity = lineTime(line);
+    if (wasQuiet && !isQuiet(b)) rebuildBufList();   // back in the list
+  }
   if (b.lines.length > capOf(b)) {
     b.lines.splice(0, b.lines.length - capOf(b));
     b.allLoaded = false;
@@ -321,9 +327,39 @@ function bufMeta(buf) {
 
 let bufFilter = '';
 
+// ─── Quiet buffers (Settings → hide channels & private chats quiet for …) ──
+// Activity is something someone said: a message, notice or action, also
+// your own. Joins, parts, quits and nick changes don't count.
+function isActivity(line) {
+  const tags = line.tags || [];
+  if (tags.includes('self_msg')) return true;
+  return !!line.highlight || line.notify_level >= 1;
+}
+const lineTime = line => { const t = Date.parse(line.date); return isNaN(t) ? Date.now() : t; };
+
+function lastActivity(b) {
+  if (b.lastActivity === undefined) {
+    const l = [...b.lines].reverse().find(isActivity);
+    b.lastActivity = l ? lineTime(l) : 0;
+  }
+  return b.lastActivity;
+}
+
+function isQuiet(b) {
+  const s = state.settings;
+  if (!s.hideQuiet || b.id === state.activeBufferId || b.unread || b.highlight) return false;
+  const type = (b.local_variables || {}).type;
+  if (type !== 'channel' && type !== 'private') return false;
+  return Date.now() - lastActivity(b) > (s.quietMinutes || 60) * 60_000;
+}
+
+// Buffers turn quiet with time, not with an event: look again every minute
+setInterval(() => { if (state.settings.hideQuiet && state.connected) rebuildBufList(); }, 60_000);
+
 function buildWanted(filter = bufFilter) {
   const sorted = [...state.buffers.values()]
     .filter(b => !b.hidden || b.id === state.activeBufferId)
+    .filter(b => filter || !isQuiet(b))
     .sort((a,b) => a.number - b.number);
   // Filtering: a flat list of matches, no group headers
   if (filter) {

@@ -59,6 +59,12 @@ document.addEventListener('DOMContentLoaded', () => {
   if (s.host) el('host').value                = s.host;
   if (s.port) el('port').value                = s.port;
   if (s.tls  !== undefined) el('tls').checked = s.tls;
+  // Connection link: ?host=relay.example.com:443/weechat&port=…&tls=1
+  // fills the form in (a bookmark for borrowed machines). Never a password.
+  const q = new URLSearchParams(location.search);
+  if (q.get('host')) el('host').value = q.get('host');
+  if (q.get('port')) el('port').value = q.get('port');
+  if (q.has('tls'))  el('tls').checked = !/^(0|false|no|off)$/i.test(q.get('tls'));
   // Remembered passwords are stored encrypted (js/auth.js); one saved in
   // clear by an older Cathode is moved over, or dropped where WebCrypto
   // isn't available (plain-HTTP pages).
@@ -104,6 +110,7 @@ document.addEventListener('DOMContentLoaded', () => {
     el(id).addEventListener('keydown', e => { if (e.key === 'Enter') connect(); })
   );
   el('port').addEventListener('input', checkPort);
+  el('host').addEventListener('input', checkPort);
   // Certificate help only matters for wss://
   const syncCertHelp = () => { el('cert-help').style.display = el('tls').checked ? '' : 'none'; };
   el('tls').addEventListener('change', syncCertHelp);
@@ -156,6 +163,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Text size / timestamps / dimming changed in Settings
   window.addEventListener('cathode:displaychange', () => {
     applyPrefixWidth();
+    rebuildBufList();   // quiet-buffer setting
     renderChatHeader();
     const buf = state.buffers.get(state.activeBufferId);
     if (buf) renderMessages(buf, true);

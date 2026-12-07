@@ -1766,3 +1766,7 @@ body.chat-mode #footer { display: none; }   /* credits live on the connect scree
 }
 .lightbox-stage.actual { overflow: auto; display: block; }
 .lightbox-stage.actual img { max-width: none; max-height: none; cursor: zoom-out; }
+
+.checkbox-row .inline-num { width: 4.5em; padding: 2px 4px; margin: 0 4px; font: inherit; }
+#connect-help pre { margin: 4px 0 8px; padding: 6px 8px; background: var(--bg-input); border: 1px solid var(--border); font: inherit; font-size: 11px; white-space: pre; overflow-x: auto; }
+#connect-help p { margin: 6px 0; }

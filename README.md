@@ -77,6 +77,23 @@ Drop three files on a web server and go.
 - **Follows WeeChat ≥ 5.0.0 changes** — lines deleted from free-content
   buffers disappear, `/filter` changes reload the affected buffer, and
   notifications respect each buffer's notify level (`/buffer set notify …`)
+- **Relay behind a web server** — HOST takes the host and, optionally,
+  a path (`relay.example.com/weechat`, `[2001:db8::1]/weechat`); the port
+  always goes in PORT. Cathode connects to `wss://host:port/path/api`, so a
+  relay proxied on port 443 under a path works. *How to connect* on the
+  login screen has examples
+- **Connection links** — `?host=relay.example.com/weechat&port=443&tls=1`
+  after Cathode's address fills the login form; bookmark it for borrowed
+  machines. The password is never in the link
+- **Disconnect and forget this device** — in the Disconnect menu: also
+  wipes the relay address, settings and remembered password from this
+  browser (shared or work computers)
+- **Hide quiet buffers** (Settings → Messages) — channels and private
+  chats with no message for a set time (60 min by default) leave the list
+  and come back with their next message; joins/parts/quits don't count.
+  Buffers with unread messages always stay
+- **Sound** (Settings) — a short chime for highlights and private
+  messages when you're not looking at that buffer
 - **Tab completion by WeeChat** — Tab (or the TAB button on phones) asks
   WeeChat to complete, so commands, their arguments, option names, nicks
   and script commands complete exactly as in WeeChat; Tab again cycles.

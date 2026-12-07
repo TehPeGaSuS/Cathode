@@ -1,3 +1,4 @@
+import { parseRelay, relayBase } from './relayaddr.js';
 import { state, saveSettings, BLOCKED_PORTS } from './state.js';
 import { applyPrefixWidth } from './chat.js';
 import { updateUploadButtonVisibility } from './upload.js';
@@ -63,6 +64,9 @@ export function openSettings() {
   el('s-text-size').value      = s.textSize   || '';
   el('s-timestamps').value     = s.timestamps || 'HH:mm:ss';
   el('s-dim-joins').checked    = s.dimJoins   !== false;
+  el('s-hide-quiet').checked   = s.hideQuiet === true;
+  el('s-quiet-min').value      = s.quietMinutes || 60;
+  el('s-sound').checked        = s.sound === true;
   el('s-filter-lines').checked = s.filterLines !== false;
   el('s-auto-media').checked   = s.autoMedia === true;
   el('s-enclose-nick').checked = !!s.encloseNick;
@@ -156,6 +160,10 @@ export function saveSettingsPanel() {
   state.settings.textSize    = el('s-text-size').value;
   state.settings.timestamps  = el('s-timestamps').value;
   state.settings.dimJoins    = el('s-dim-joins').checked;
+  state.settings.hideQuiet   = el('s-hide-quiet').checked;
+  const qm = parseInt(el('s-quiet-min').value, 10);
+  state.settings.quietMinutes = qm >= 5 && qm <= 1440 ? qm : 60;
+  state.settings.sound       = el('s-sound').checked;
   state.settings.filterLines = el('s-filter-lines').checked;
   state.settings.autoMedia   = el('s-auto-media').checked;
   state.settings.encloseNick = el('s-enclose-nick').checked;
@@ -187,7 +195,8 @@ export function updateBackendVis() {
 
 // ─── Port warning ─────────────────────────────────────────────────────────────
 export function checkPort() {
-  const port = parseInt(el('port').value, 10);
+  const r    = parseRelay(el('host').value, el('port').value);
+  const port = r.error ? parseInt(el('port').value, 10) : r.port;
   const show = BLOCKED_PORTS.has(port);
   el('port-warning').textContent   = show
     ? `⚠ Port ${port} is blocked by browsers. Use a different port (e.g. 9000).` : '';
@@ -196,8 +205,7 @@ export function checkPort() {
 
 // ─── Cert helper ──────────────────────────────────────────────────────────────
 export function openCertPage() {
-  const host = el('host').value.trim();
-  const port = parseInt(el('port').value, 10);
-  if (!host || !port) return alert('Enter host and port first.');
-  window.open(`https://${host}:${port}/api/version`, '_blank');
+  const r = parseRelay(el('host').value, el('port').value);
+  if (r.error) return alert(r.error);
+  window.open(`${relayBase(r, 'https')}/api/version`, '_blank');
 }

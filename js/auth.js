@@ -25,13 +25,13 @@ export const cryptoAvailable = () => !!(globalThis.crypto && crypto.subtle);
 
 // → { algo, iterations, totp } ; algo is null when the relay allows nothing we
 // can do. Throws on a network error (relay unreachable, bad cert, …).
-export async function handshake(host, port, tls) {
-  const hostFmt = (host.includes(':') && !host.startsWith('[')) ? `[${host}]` : host;
+// base: http(s)://host:port[/path], see relayBase()
+export async function handshake(base) {
   const offer   = cryptoAvailable() ? PREFERRED : ['plain'];
   const ctrl    = new AbortController();
   const timer   = setTimeout(() => ctrl.abort(), 8000);
   try {
-    const res = await fetch(`${tls ? 'https' : 'http'}://${hostFmt}:${port}/api/handshake`, {
+    const res = await fetch(`${base}/api/handshake`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ password_hash_algo: offer }),

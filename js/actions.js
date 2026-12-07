@@ -332,13 +332,38 @@ export function openRecentSheet() {
   });
 }
 
-export async function confirmDisconnect() {
-  const ok = await confirmSheet({
+export function confirmDisconnect() {
+  openSheet({
     title: 'Disconnect from the relay?',
-    message: 'WeeChat keeps running; only this browser disconnects.',
-    confirmLabel: 'Disconnect', danger: true,
+    subtitleHtml: '<span class="sheet-meta">WeeChat keeps running; only this browser disconnects.</span>',
+    items: [
+      { icon: '⏻', label: 'Disconnect', danger: true, onSelect: () => disconnect() },
+      { icon: '⌫', label: 'Disconnect and forget this device', danger: true,
+        hint: 'for shared or work computers',
+        onSelect: forgetThisDevice },
+      { label: 'Cancel', onSelect: () => {} },
+    ],
   });
-  if (ok) disconnect();
+}
+
+// Everything Cathode keeps in this browser goes: settings, relay address,
+// the remembered (encrypted) password and its key.
+async function forgetThisDevice() {
+  disconnect();
+  // A late saveSettings() (socket close…) must not write them back
+  for (const k of Object.keys(state.settings)) delete state.settings[k];
+  for (const k of Object.keys(localStorage)) if (k.startsWith('cathode')) localStorage.removeItem(k);
+  try { sessionStorage.clear(); } catch {}
+  await new Promise(res => {
+    try {
+      const r = indexedDB.deleteDatabase('cathode');
+      r.onsuccess = r.onerror = r.onblocked = () => res();
+    } catch { res(); }
+  });
+  // Closing the sheet steps back through history (layout.js); let that
+  // finish first, or it would land on the old URL again
+  await new Promise(res => setTimeout(res, 300));
+  location.replace(location.pathname);   // fresh page, without ?host=… either
 }
 
 // ─── Join ────────────────────────────────────────────────────────────────────

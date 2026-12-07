@@ -1,3 +1,4 @@
+import { parseRelay, relayBase } from './relayaddr.js';
 import { state, saveSettings, BLOCKED_PORTS } from './state.js';
 import { applyPrefixWidth, sysMsg } from './chat.js';
 import { updateWakeLock } from './wakelock.js';
@@ -63,24 +64,23 @@ export function wsSend(obj) {
 
 // ─── Connect ──────────────────────────────────────────────────────────────────
 export function connect() {
-  const host = el('host').value.trim();
-  const port = parseInt(el('port').value, 10);
-  const pass = el('password').value;
-  const tls  = el('tls').checked;
+  const relay = parseRelay(el('host').value, el('port').value);
+  const pass  = el('password').value;
+  const tls   = el('tls').checked;
 
-  if (!host || !port) return showConnError('Host and port are required.');
-  if (BLOCKED_PORTS.has(port)) return showConnError(
-    `Port ${port} is blocked by browsers. Use a different port — e.g. 9000.`);
+  if (relay.error) return showConnError(relay.error);
+  if (BLOCKED_PORTS.has(relay.port)) return showConnError(
+    `Port ${relay.port} is blocked by browsers. Use a different port — e.g. 9000.`);
 
   reconnect.enabled = false;   // reset; re-enabled on first successful connect
   clearReconnectTimer();
-  connectTo(host, port, pass, tls);
+  connectTo(relay, pass, tls);
 }
 
-async function connectTo(host, port, pass, tls) {
-  current = { host, port, pass, tls };
-  const hostFmt = (host.includes(':') && !host.startsWith('[')) ? `[${host}]` : host;
-  const url     = `${tls ? 'wss' : 'ws'}://${hostFmt}:${port}/api`;
+// relay: { host, port, path } from parseRelay()
+async function connectTo(relay, pass, tls) {
+  current = { relay, pass, tls };
+  const url      = relayBase(relay, tls ? 'wss' : 'ws') + '/api';
   const retrying = reconnect.enabled;
 
   hideConnError();
@@ -90,9 +90,9 @@ async function connectTo(host, port, pass, tls) {
   // hashed login carries a timestamp, so it can't be reused anyway.
   let hs, auth;
   try {
-    hs = await handshake(host, port, tls);
+    hs = await handshake(relayBase(relay, tls ? 'https' : 'http'));
   } catch {
-    if (retrying) { setConnecting(false); scheduleReconnect(host, port, pass, tls); return; }
+    if (retrying) { setConnecting(false); scheduleReconnect(relay, pass, tls); return; }
     failConnect(location.protocol === 'https:' && !tls
       ? 'Secure connection error — cannot connect to an unencrypted relay (ws://) from an HTTPS page.'
       : 'Could not reach the relay. Check host, port, TLS, and relay config.');
@@ -150,7 +150,8 @@ async function connectTo(host, port, pass, tls) {
     reconnect.backoff = INITIAL_BACKOFF;
     el('totp').value = '';   // used up
     const rememberPass = el('remember-pass').checked && cryptoAvailable();
-    Object.assign(state.settings, { host, port, tls, rememberPass });
+    // HOST is kept as typed (it may carry :port/path)
+    Object.assign(state.settings, { host: el('host').value.trim(), port: el('port').value, tls, rememberPass });
     delete state.settings.pass;   // never kept in clear any more
     if (rememberPass) {
       sealPassword(pass)
@@ -190,11 +191,11 @@ async function connectTo(host, port, pass, tls) {
     stopPing();
     if (state.connected) onDisconnected(/* userInitiated */ false);
     // Also after a failed *re*connect attempt, or retrying would stop at one
-    if (reconnect.enabled) scheduleReconnect(host, port, pass, tls);
+    if (reconnect.enabled) scheduleReconnect(relay, pass, tls);
   };
 }
 
-function scheduleReconnect(host, port, pass, tls) {
+function scheduleReconnect(relay, pass, tls) {
   clearReconnectTimer();
   const delay = reconnect.backoff;
   reconnect.backoff = Math.min(reconnect.backoff * 2, MAX_BACKOFF);
@@ -202,7 +203,7 @@ function scheduleReconnect(host, port, pass, tls) {
   reconnect.timer = setTimeout(() => {
     if (!reconnect.enabled) return;
     setStatus('connecting', 'RECONNECTING…');
-    connectTo(host, port, pass, tls);
+    connectTo(relay, pass, tls);
   }, delay);
 }
 
@@ -245,7 +246,7 @@ function dropDeadConnection() {
   stopPing();
   onDisconnected(/* userInitiated */ false);   // also closes the socket
   if (reconnect.enabled && current)
-    scheduleReconnect(current.host, current.port, current.pass, current.tls);
+    scheduleReconnect(current.relay, current.pass, current.tls);
 }
 
 // Back from the background or the network came back: check the connection
@@ -256,7 +257,7 @@ function onWake() {
     clearReconnectTimer();
     reconnect.backoff = INITIAL_BACKOFF;
     setStatus('connecting', 'RECONNECTING…');
-    connectTo(current.host, current.port, current.pass, current.tls);
+    connectTo(current.relay, current.pass, current.tls);
   }
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') onWake(); });

@@ -46,7 +46,7 @@
         <div class="field-row">
           <div class="field">
             <label for="host">HOST</label>
-            <input id="host" type="text" placeholder="irc.example.com" autocomplete="off" spellcheck="false">
+            <input id="host" type="text" placeholder="relay.example.com" autocomplete="off" spellcheck="false">
           </div>
           <div class="field short">
             <label for="port">PORT</label>
@@ -86,6 +86,34 @@
         <div class="connect-actions">
           <button id="connect-btn" class="btn-primary">CONNECT</button>
         </div>
+
+        <details class="cert-help" id="connect-help">
+          <summary>How to connect</summary>
+          <div class="cert-hint">
+            <p>Cathode talks to WeeChat's <b>api</b> relay
+               (<code>/relay add api 9000</code> on plain HTTP,
+               <code>/relay add tls.api 9000</code> with TLS).</p>
+            <p>HOST is the host, plus a path when the relay sits behind a
+               web server (for example on port 443). The port always goes in
+               PORT:</p>
+            <pre>192.168.0.1
+relay.example.com
+relay.example.com/weechat
+[2001:db8::1]
+[2001:db8::1]/weechat</pre>
+            <p>Not like this:</p>
+            <pre>wss://relay.example.com
+  → no scheme: use the TLS box
+relay.example.com:443
+  → the port goes in PORT</pre>
+            <p>With a path, Cathode connects to
+               <code>wss://host:port/path/api</code>, so the web server must
+               pass <code>/weechat/</code> on to the relay's <code>/</code>.</p>
+            <p>Bookmark <code>?host=relay.example.com/weechat&amp;port=443&amp;tls=1</code>
+               after Cathode's address to fill this form in; the password is
+               never part of the link.</p>
+          </div>
+        </details>
 
         <details id="cert-help" class="cert-help">
           <summary>Self-signed certificate?</summary>
@@ -261,6 +289,12 @@
         <input id="s-dim-joins" type="checkbox">
         DIM JOINS / PARTS / QUITS
       </label>
+      <label class="checkbox-row">
+          <input id="s-hide-quiet" type="checkbox">
+          HIDE CHANNELS &amp; PRIVATE CHATS QUIET FOR OVER
+          <input id="s-quiet-min" type="number" min="5" max="1440" value="60" class="inline-num" aria-label="Minutes"> MIN
+        </label>
+        <div class="settings-note">Joins, parts and quits don't count. A hidden buffer comes back with its next message; the filter box still finds it.</div>
       </section>
 
       <section class="settings-group">
@@ -274,6 +308,10 @@
         <input id="s-notifications" type="checkbox">
         NOTIFICATIONS (highlights &amp; private messages)
       </label>
+        <label class="checkbox-row">
+          <input id="s-sound" type="checkbox">
+          SOUND (highlights &amp; private messages, when not looking at that buffer)
+        </label>
       <div id="s-notif-note" class="settings-note"></div>
       </section>
 
