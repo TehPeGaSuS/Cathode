@@ -6,6 +6,8 @@ import {
   onLineAdded, onLineChanged, onNickAdded, onNickRemoved, onGroupChanged,
   onBufNumbers, onOlderLines, collectNicks, rebuildBufList, activateBuffer, clearBufList,
   onLineRemoved, onLinesFiltered, onRefetchedLines, allInWeechat, onHotlist } from './buffers.js';
+import { onCompletion, completionFailed, resetCompletionSupport } from './input.js';
+import { onCmdCompletion, cmdCompletionFailed, resetCmdPopupSupport } from './cmdpopup.js';
 import { onTypingNick, onTypingReset, typingUnsupported, resetTypingSupport } from './typing.js';
 import { handshake, buildAuth, cryptoAvailable, sealPassword, forgetPassword } from './auth.js';
 
@@ -267,6 +269,8 @@ function dispatch(msg) {
   if (msg.code >= 400) { handleError(msg); return; }
   if (msg.request_id === 'init' && msg.body_type === 'buffers') { handleInit(msg); return; }
   if (msg.request_id === 'numbers' && msg.body_type === 'buffers') { onBufNumbers(msg.body); return; }
+  if (msg.request_id === 'completion') { onCompletion(msg.body); return; }
+  if (msg.request_id === 'cmdpopup')   { onCmdCompletion(msg.body); return; }
   if (msg.request_id === 'hotlist') { onHotlist(Array.isArray(msg.body) ? msg.body : []); return; }
   if (typeof msg.request_id === 'string' && msg.request_id.startsWith('older:')) {
     onOlderLines(msg.request_id.slice(6), msg.body_type === 'lines' ? msg.body : []);
@@ -282,6 +286,8 @@ function handleError(msg) {
   // POST /api/typing needs WeeChat ≥ 5.0.0: stop sending, quietly
   if (msg.request_id === 'typing') { if (msg.code === 404) typingUnsupported(); return; }
   if (msg.request_id === 'hotlist') return;   // counts just start at 0
+  if (msg.request_id === 'completion') { completionFailed(msg.code); return; }
+  if (msg.request_id === 'cmdpopup')   { cmdCompletionFailed(msg.code); return; }
   // Don't leave "fetching…" stuck if the older-lines request failed
   if (typeof msg.request_id === 'string' && msg.request_id.startsWith('older:'))
     onOlderLines(msg.request_id.slice(6), []);
@@ -341,6 +347,8 @@ function handleEvent(msg) {
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
 function onConnected() {
   resetTypingSupport();
+  resetCompletionSupport();
+  resetCmdPopupSupport();
   setStatus('connected', 'CONNECTED');
   updateWakeLock();
   // No notification prompt here: it's switched on from Settings, by a tap

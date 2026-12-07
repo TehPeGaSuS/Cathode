@@ -1132,6 +1132,45 @@ body.dim-joins .msg-joinpart { opacity: 0.5; }
 }
 #typing-bar.show { display: block; }
 
+/* ─── /command popup ─────────────────────────────────────────────────────── */
+#cmd-popup {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  max-width: 720px;
+  max-height: 45vh;
+  overflow: auto;
+  z-index: 30;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 -4px 18px rgba(0,0,0,.25);
+  font-size: 12px;
+}
+#cmd-popup[hidden] { display: none; }
+.cmd-row {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding: 5px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.cmd-row:hover, .cmd-row.sel { background: var(--hl-bg); }
+.cmd-name { font-weight: bold; color: var(--fg); flex-shrink: 0; }
+.cmd-desc, .cmd-more { color: var(--fg-dim); overflow: hidden; text-overflow: ellipsis; }
+.cmd-more { padding: 4px 10px; font-style: italic; }
+.cmd-hint-desc { padding: 6px 10px 2px; color: var(--fg-dim); }
+.cmd-syntax {
+  margin: 0;
+  padding: 2px 10px 8px;
+  font: inherit;
+  white-space: pre;
+  overflow-x: auto;
+  color: var(--fg);
+}
+
 #inputbar {
   display: flex;
   align-items: center;

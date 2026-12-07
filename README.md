@@ -77,6 +77,16 @@ Drop three files on a web server and go.
 - **Follows WeeChat ≥ 5.0.0 changes** — lines deleted from free-content
   buffers disappear, `/filter` changes reload the affected buffer, and
   notifications respect each buffer's notify level (`/buffer set notify …`)
+- **Tab completion by WeeChat** — Tab (or the TAB button on phones) asks
+  WeeChat to complete, so commands, their arguments, option names, nicks
+  and script commands complete exactly as in WeeChat; Tab again cycles.
+  `:smile` + Tab still completes emoji. Relays without
+  `/api/completion` fall back to Cathode's own nick/channel completion
+- **Command popup** — typing `/` and at least one letter lists the
+  matching commands with a short description (↑/↓ + Enter or a tap picks
+  one); after the name and a space it shows the command's syntax. Esc
+  closes it. The texts come from `js/commands.json`, generated from
+  WeeChat's docs by `tools/gen-commands.py`
 - **Unread counts from WeeChat** — on connect (and after a reload) every
   buffer starts with WeeChat's own hotlist counts instead of zero
 - **Keyboard** — Ctrl+K jumps to a buffer (type, then Enter), Alt+↑/↓ go to

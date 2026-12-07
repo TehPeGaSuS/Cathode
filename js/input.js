@@ -2,6 +2,8 @@ import { state } from './state.js';
 import { rewriteOpeningCommand } from './actions.js';
 import { activateBuffer } from './buffers.js';
 import { onInputSent } from './typing.js';
+import { wsSend } from './connection.js';
+import { cmdPopupKey, hideCmdPopup } from './cmdpopup.js';
 
 const el = id => document.getElementById(id);
 
@@ -30,6 +32,11 @@ async function searchEmoji(stem) {
 
 const hist = { lines: [], pos: -1, draft: '' };
 const tab  = { matches: [], pos: -1, stem: '' };
+// WeeChat's own completion (POST /api/completion): the text before and after
+// the word being completed stay fixed while Tab cycles through the list.
+const wc   = { matches: [], pos: -1, head: '', tail: '', suffix: '', nickStart: false };
+let completionApi = true;    // off after a 404 (relay without the resource)
+let pendingTab    = null;    // { gen, val, caret } of the Tab waiting for an answer
 const MAX_HIST_LINES = 500;
 
 // Bumped on every keystroke so an in-flight async emoji search can tell,
@@ -57,6 +64,7 @@ export function sendInput(wsSend) {
   wsSend({ request: 'POST /api/input', body: { buffer_name: buf.name, command } });
   onInputSent(buf, text, wsSend);
   el('chat-input').value = '';
+  hideCmdPopup();
 }
 
 export function onInputKey(e, wsSend) {
@@ -65,8 +73,9 @@ export function onInputKey(e, wsSend) {
     doTabComplete();
     return;
   }
+  if (cmdPopupKey(e)) return;
   inputGeneration++;
-  if (e.key !== 'Shift') { tab.matches = []; tab.pos = -1; }
+  if (e.key !== 'Shift') { tab.matches = []; tab.pos = -1; wc.matches = []; wc.pos = -1; pendingTab = null; }
 
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault();
@@ -99,6 +108,20 @@ function doTabComplete() {
   const before = val.slice(0, caret);
   const tokenMatch = before.match(/(\S+)$/);
   const token  = tokenMatch ? tokenMatch[1] : '';
+
+  // Still cycling through WeeChat's list from the previous Tab
+  if (wc.matches.length) { cycleWeechat(input); return; }
+
+  const wantEmoji = token.startsWith(':') && token.length > 1;
+  if (completionApi && !wantEmoji && val.trim()) {
+    const buf = state.buffers.get(state.activeBufferId);
+    if (!buf || pendingTab) return;
+    pendingTab = { gen: inputGeneration, val, caret };
+    // "position" counts characters, not UTF-16 units
+    wsSend({ request: 'POST /api/completion', request_id: 'completion',
+              body: { buffer_name: buf.name, command: val, position: [...before].length } });
+    return;
+  }
   if (!token) return;
 
   const lower = token.toLowerCase();
@@ -109,7 +132,6 @@ function doTabComplete() {
 
     const prevWord   = before.slice(0, before.length - token.length).trim().split(/\s+/).pop() || '';
     const wantChannel = token.startsWith('#') || prevWord.toLowerCase() === '/join';
-    const wantEmoji   = token.startsWith(':') && token.length > 1;
 
     if (wantEmoji) {
       const stem = token.slice(1).replace(/:$/, '').toLowerCase();
@@ -163,3 +185,48 @@ function doComplete(input, val, caret, before, token) {
   input.value = completed + val.slice(caret);
   input.selectionStart = input.selectionEnd = completed.length;
 }
+
+// ─── WeeChat completion ──────────────────────────────────────────────────────
+// Answer to POST /api/completion: { context, base_word, position_replace,
+// add_space, list }. position_replace is where the completed word starts.
+export function onCompletion(body) {
+  const req = pendingTab;
+  pendingTab = null;
+  const input = el('chat-input');
+  if (!req || req.gen !== inputGeneration || input.value !== req.val) return;
+  const list = (body && Array.isArray(body.list)) ? body.list : [];
+  if (!list.length) return;
+  const chars = [...req.val.slice(0, req.caret)];
+  const start = chars.slice(0, body.position_replace ?? chars.length).join('').length;
+  const buf   = state.buffers.get(state.activeBufferId);
+  const nicks = new Set(Object.values((buf && buf.nicks) || {}).map(n => n.name));
+  wc.matches  = list;
+  wc.pos      = -1;
+  wc.head     = req.val.slice(0, start);
+  wc.tail     = req.val.slice(req.caret).replace(/^ /, '');
+  wc.suffix   = body.add_space === false ? '' : ' ';
+  // "nick: " at the start of a message, like WeeChat's nick_completer
+  wc.nickStart = start === 0 && body.context !== 'command' && !req.val.startsWith('/') ;
+  wc.nicks    = nicks;
+  cycleWeechat(input);
+}
+
+function cycleWeechat(input) {
+  wc.pos = (wc.pos + 1) % wc.matches.length;
+  const m      = wc.matches[wc.pos];
+  const suffix = wc.nickStart && wc.nicks.has(m) ? ': ' : wc.suffix;
+  const done   = wc.head + m + suffix;
+  input.value  = done + wc.tail;
+  input.selectionStart = input.selectionEnd = done.length;
+}
+
+// Relay without /api/completion (404) or a failed request
+export function completionFailed(code) {
+  const req = pendingTab;
+  pendingTab = null;
+  if (code !== 404) return;
+  completionApi = false;
+  // Redo this Tab with Cathode's own nick/channel completion
+  if (req && req.gen === inputGeneration && el('chat-input').value === req.val) doTabComplete();
+}
+export function resetCompletionSupport() { completionApi = true; pendingTab = null; }
