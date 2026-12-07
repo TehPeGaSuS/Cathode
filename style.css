@@ -864,9 +864,22 @@ body.dim-joins .msg-joinpart { opacity: 0.5; }
 }
 .media-toggle:hover { opacity: 0.75; }
 
+.media-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 4px 0 2px;
+}
 .media-preview {
   display: block;
-  margin: 4px 0 2px;
+  max-width: 100%;
+}
+/* Phones: smaller images so two fit side by side; players keep the width */
+@media (max-width: 700px) {
+  .media-row > .media-preview:not(.embed):not(:only-child) { max-width: calc(50% - 3px); }
+  .media-row .preview-img { max-height: 220px; max-width: 100%; }
+  .media-row .preview-vid { max-width: 100%; }
 }
 .preview-img {
   max-width: min(480px, 100%);

@@ -178,9 +178,11 @@ const btnLabel = (type, url) =>
 export function toggleMedia(btn, { auto = false } = {}) {
   const url      = btn.dataset.url.replace(/&amp;/g, '&');
   const type     = btn.dataset.type;
-  const existing = btn.nextElementSibling;
-  if (existing && existing.classList.contains('media-preview')) {
-    existing.remove();
+  if (btn._preview) {
+    const row = btn._preview.parentElement;
+    btn._preview.remove();
+    btn._preview = null;
+    if (row && !row.children.length) row.remove();
     btn.textContent = btnLabel(type, url);
     return;
   }
@@ -197,7 +199,7 @@ export function toggleMedia(btn, { auto = false } = {}) {
     wrap.classList.add('embed', 'kind-' + e.kind);
     if (auto) wrap.appendChild(embedCard(e, wrap));
     else      wrap.appendChild(embedFrame(e));
-    btn.after(wrap);
+    placePreview(btn, wrap);
     btn.textContent = 'Hide ' + e.provider;
     requestAnimationFrame(keepPinned);
     return;
@@ -221,8 +223,26 @@ export function toggleMedia(btn, { auto = false } = {}) {
     vid.addEventListener('loadedmetadata', keepPinned);
     wrap.appendChild(vid);
   }
-  btn.after(wrap);
+  placePreview(btn, wrap);
   btn.textContent = type === 'img' ? 'Hide Image' : 'Hide Video';
+}
+
+// Previews of one message line sit side by side below its text, wrapping
+// when they don't fit, in the order of their links.
+function placePreview(btn, wrap) {
+  const text = btn.closest('.msg-text') || btn.parentElement;
+  let row = text.querySelector(':scope > .media-row');
+  if (!row) {
+    row = document.createElement('span');
+    row.className = 'media-row';
+    text.appendChild(row);
+  }
+  btn._preview = wrap;
+  wrap._btn    = btn;
+  const btns = [...text.querySelectorAll('.media-toggle')];
+  const mine = btns.indexOf(btn);
+  const next = [...row.children].find(p => p._btn && btns.indexOf(p._btn) > mine);
+  row.insertBefore(wrap, next || null);
 }
 
 function embedFrame(e) {
