@@ -144,7 +144,7 @@ export function nickOfLine(line) {
 
 const stripAnsi = s => (s || '').replace(/\x1b\[[0-9;]*m/g, '');
 
-async function copyText(text) {
+export async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
   } catch {
@@ -242,12 +242,43 @@ export function openNotifySheet(buf) {
   });
 }
 
+// ─── Topic ───────────────────────────────────────────────────────────────────
+const isIrcChannel = buf => lv(buf).plugin === 'irc' && lv(buf).type === 'channel';
+
+function topicItems(buf) {
+  const items = [];
+  const topic = stripAnsi(buf.title).trim();
+  if (topic) items.push({ icon: '⧉', label: 'Copy topic', onSelect: () => copyText(topic) });
+  if (isIrcChannel(buf)) items.push({ icon: '✎', label: topic ? 'Edit topic' : 'Set topic', onSelect: () => editTopic(buf) });
+  return items;
+}
+
+// Colours and bold in the current topic are lost when editing (the box
+// holds plain text); an empty topic removes it.
+async function editTopic(buf) {
+  const r = await promptSheet({
+    title: `Topic · ${buf.short_name || buf.name}`,
+    message: 'Leave empty to remove the topic.',
+    value: stripAnsi(buf.title).trim(), confirmLabel: 'Set topic', required: false,
+  });
+  if (!r) return;
+  sendCommand(buf, r.value ? `/topic ${r.value}` : '/topic -delete');
+}
+
+// Desktop: click the topic in the header
+export function openTopicSheet(buf) {
+  const items = topicItems(buf);
+  if (!items.length) return;
+  openSheet({ title: buf.short_name || buf.name, subtitleHtml: topicHtml(buf), items });
+}
+
 // Long-press on a buffer in the list
 export function openBufferSheet(buf, { activate, onMarkRead }) {
   const items = [];
   if (buf.id !== state.activeBufferId) items.push({ icon: '→', label: 'Open', onSelect: () => activate(buf.id) });
   if (buf.unread || buf.highlight) items.push({ icon: '✓', label: 'Mark as read', onSelect: () => { markRead(buf); onMarkRead(buf); } });
   items.push(notifyItem(buf));
+  items.push(...topicItems(buf));
   items.push({ icon: '✕', label: lv(buf).type === 'channel' ? 'Leave channel' : 'Close buffer',
                danger: true, onSelect: () => closeBuffer(buf) });
   openSheet({ title: buf.short_name || buf.name, subtitleHtml: topicHtml(buf), items });
@@ -262,6 +293,7 @@ export function openOverflowSheet() {
                  checked: hideFiltered(), onSelect: toggleFilterLines });
     items.push({ icon: '⌕', label: 'Search', onSelect: openSearch });
     items.push(notifyItem(buf));
+    items.push(...topicItems(buf));
     if (recentMessages().length) items.push({ icon: '↺', label: 'Recent messages', onSelect: openRecentSheet });
     if (uploadAvailable()) items.push({ icon: '⇪', label: 'Upload file', onSelect: pickUpload });
     items.push({ icon: '✕', label: lv(buf).type === 'channel' ? 'Leave channel' : 'Close buffer',

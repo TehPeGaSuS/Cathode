@@ -642,6 +642,7 @@ a:hover { text-decoration: underline; }
 }
 
 #chat-topic {
+  cursor: pointer;
   font-size: 11px;
   color: var(--fg-dim);
   overflow: hidden;
@@ -1686,3 +1687,5 @@ body.chat-mode #footer { display: none; }   /* credits live on the connect scree
 @media (max-width: 480px) {
   .msg-prefix { width: 70px; }
 }
+
+.paste-preview { display: block; font-family: inherit; white-space: pre-wrap; word-break: break-all; margin-top: 4px; }

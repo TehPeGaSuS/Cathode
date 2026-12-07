@@ -87,6 +87,14 @@ Drop three files on a web server and go.
   one); after the name and a space it shows the command's syntax. Esc
   closes it. The texts come from `js/commands.json`, generated from
   WeeChat's docs by `tools/gen-commands.py`
+- **Pasting several lines** asks first: send them as separate messages
+  (with a warning past 10 lines), upload them as a text file and send the
+  link (when an upload host is set), or join them into one line
+- **Copying several messages** gives one line per message, as
+  `12:34 <nick> text`, without the time/nick columns or button labels
+- **Topic** — copy it, or edit it on IRC channels (`/topic`), from the
+  buffer's menu or by clicking the topic in the header. Editing works on
+  plain text, so colours in the current topic are not kept
 - **Unread counts from WeeChat** — on connect (and after a reload) every
   buffer starts with WeeChat's own hotlist counts instead of zero
 - **Keyboard** — Ctrl+K jumps to a buffer (type, then Enter), Alt+↑/↓ go to

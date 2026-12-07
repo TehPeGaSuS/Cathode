@@ -2,6 +2,7 @@ import { state, saveSettings }                      from './state.js';
 import { cryptoAvailable, sealPassword, openPassword } from './auth.js';
 import { onInputTyping } from './typing.js';
 import { onCmdInput, initCmdPopup } from './cmdpopup.js';
+import { initPaste } from './paste.js';
 import { initTheme, toggleTheme,
          openSettings, closeSettings,
          saveSettingsPanel, updateBackendVis,
@@ -22,7 +23,8 @@ import { initMobileLayout, closeDrawer,
          onLongPress }                              from './layout.js';
 import { openOverflowSheet, openLineSheet,
          openNickSheet, nickOfLine, confirmDisconnect,
-         openJoinPrompt, openRecentSheet }          from './actions.js';
+         openJoinPrompt, openRecentSheet,
+         openTopicSheet }                           from './actions.js';
 import { hotBuffers }                               from './notifications.js';
 import { closeSheet }                               from './sheet.js';
 import { initSearch, openSearch, closeSearch,
@@ -117,6 +119,12 @@ document.addEventListener('DOMContentLoaded', () => {
   el('chat-input').addEventListener('keydown', e  => onInputKey(e, wsSend));
   el('chat-input').addEventListener('input',   () => { onInputTyping(wsSend); onCmdInput(); });
   initCmdPopup();
+  initPaste();
+  el('chat-topic').addEventListener('click', () => {
+    if (window.getSelection().toString()) return;   // selecting text, not clicking
+    const buf = state.buffers.get(state.activeBufferId);
+    if (buf) openTopicSheet(buf);
+  });
   el('tab-complete-btn').addEventListener('click', triggerTabComplete);
 
   // ── Smart filter ──────────────────────────────────────────────────────────
