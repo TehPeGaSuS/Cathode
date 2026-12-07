@@ -71,14 +71,12 @@
 
         <label class="checkbox-row">
           <input id="tls" type="checkbox" checked>
-          USE TLS (wss://)
-          <span id="tls-locked-note" style="display:none"> — required on HTTPS pages</span>
+          <span>USE TLS (wss://)<span id="tls-locked-note" style="display:none"> — required on HTTPS pages</span></span>
         </label>
 
         <label class="checkbox-row">
           <input id="remember-pass" type="checkbox">
-          REMEMBER PASSWORD ON THIS DEVICE
-          <span id="remember-note" style="display:none"> — needs HTTPS</span>
+          <span>REMEMBER PASSWORD ON THIS DEVICE<span id="remember-note" style="display:none"> — needs HTTPS</span></span>
         </label>
 
         <div id="conn-error"></div>
@@ -109,9 +107,10 @@ relay.example.com:443
             <p>With a path, Cathode connects to
                <code>wss://host:port/path/api</code>, so the web server must
                pass <code>/weechat/</code> on to the relay's <code>/</code>.</p>
-            <p>Bookmark <code>?host=relay.example.com/weechat&amp;port=443&amp;tls=1</code>
-               after Cathode's address to fill this form in; the password is
-               never part of the link.</p>
+            <p>To fill this form in from a bookmark, add this after
+               Cathode's address (the password is never part of the link):</p>
+            <pre>?host=relay.example.com/weechat
+&amp;port=443&amp;tls=1</pre>
           </div>
         </details>
 
