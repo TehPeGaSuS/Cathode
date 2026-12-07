@@ -74,6 +74,7 @@ export function renderMessages(buf, keepScroll = false) {
   const top = box.scrollTop;
   box.innerHTML = '';
   delete box.dataset.insertDividerAfterNext;
+  delete box.dataset.lastDay;
   // Nothing read yet: the marker sits before the first line
   if (buf.lastReadId == null && buf.firstLineNotRead && buf.type !== 'free')
     box.dataset.insertDividerAfterNext = '1';
@@ -111,6 +112,8 @@ export function appendLine(line, scroll = true, lastReadId = null) {
   if (isLastRead) box.dataset.insertDividerAfterNext = '1';
 
   if (!line.displayed && hideFiltered()) return;
+
+  addDaySeparator(box, line);
 
   // Read marker divider — insert before the first unread line
   if (isLastRead) {
@@ -308,6 +311,24 @@ export function showNewMsgBanner(count) {
 export function hideNewMsgBanner() {
   const b = document.getElementById('new-msg-banner');
   if (b) b.remove();
+}
+
+// ─── Day separators ──────────────────────────────────────────────────────────
+// "── Sunday 6 December 2026 ──" when the local date changes between lines
+// (and above the first one). Follows the buffer's WeeChat day_change setting;
+// free-content buffers (/fset, /list…) have no dates worth showing.
+function addDaySeparator(box, line) {
+  const buf = state.buffers.get(state.activeBufferId);
+  if (!line.date || !buf || buf.type === 'free' || buf.day_change === false) return;
+  const d = new Date(line.date);
+  if (isNaN(d)) return;
+  const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+  if (box.dataset.lastDay === key) return;
+  box.dataset.lastDay = key;
+  const sep = document.createElement('div');
+  sep.className   = 'day-sep';
+  sep.textContent = d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  box.appendChild(sep);
 }
 
 // ─── Helpers (local) ─────────────────────────────────────────────────────────

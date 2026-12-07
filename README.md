@@ -77,6 +77,18 @@ Drop three files on a web server and go.
 - **Follows WeeChat ≥ 5.0.0 changes** — lines deleted from free-content
   buffers disappear, `/filter` changes reload the affected buffer, and
   notifications respect each buffer's notify level (`/buffer set notify …`)
+- **Unread counts from WeeChat** — on connect (and after a reload) every
+  buffer starts with WeeChat's own hotlist counts instead of zero
+- **Keyboard** — Ctrl+K jumps to a buffer (type, then Enter), Alt+↑/↓ go to
+  the previous/next buffer, Alt+A to the next one with activity
+  (highlights and private messages first)
+- **Notifications per buffer** — long-press a buffer (or ⋮) →
+  Notifications: all, messages, highlights only, or muted. It sets
+  WeeChat's own `/buffer set notify`, so WeeChat and every client follow it
+- **Day separators** — a dated line where the day changes (follows the
+  buffer's WeeChat `day_change` setting)
+- **Away nicks** dimmed in the nick list, when `irc.server.*.away_check` is
+  on in WeeChat (it's off by default)
 - **Older lines** — 200 lines per buffer are loaded on connect; scrolling to
   the top fetches 300 more at a time (or press *fetch more lines*)
 - **Search** — ⋮ → Search on phones, SEARCH or Ctrl+Shift+F on desktop.

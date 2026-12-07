@@ -5,8 +5,7 @@ import {
   onBufOpened, onBufUpdated, onBufCleared, onBufClosed,
   onLineAdded, onLineChanged, onNickAdded, onNickRemoved, onGroupChanged,
   onBufNumbers, onOlderLines, collectNicks, rebuildBufList, activateBuffer, clearBufList,
-  onLineRemoved, onLinesFiltered, onRefetchedLines, allInWeechat,
-} from './buffers.js';
+  onLineRemoved, onLinesFiltered, onRefetchedLines, allInWeechat, onHotlist } from './buffers.js';
 import { onTypingNick, onTypingReset, typingUnsupported, resetTypingSupport } from './typing.js';
 import { handshake, buildAuth, cryptoAvailable, sealPassword, forgetPassword } from './auth.js';
 
@@ -268,6 +267,7 @@ function dispatch(msg) {
   if (msg.code >= 400) { handleError(msg); return; }
   if (msg.request_id === 'init' && msg.body_type === 'buffers') { handleInit(msg); return; }
   if (msg.request_id === 'numbers' && msg.body_type === 'buffers') { onBufNumbers(msg.body); return; }
+  if (msg.request_id === 'hotlist') { onHotlist(Array.isArray(msg.body) ? msg.body : []); return; }
   if (typeof msg.request_id === 'string' && msg.request_id.startsWith('older:')) {
     onOlderLines(msg.request_id.slice(6), msg.body_type === 'lines' ? msg.body : []);
     return;
@@ -281,6 +281,7 @@ function dispatch(msg) {
 function handleError(msg) {
   // POST /api/typing needs WeeChat ≥ 5.0.0: stop sending, quietly
   if (msg.request_id === 'typing') { if (msg.code === 404) typingUnsupported(); return; }
+  if (msg.request_id === 'hotlist') return;   // counts just start at 0
   // Don't leave "fetching…" stuck if the older-lines request failed
   if (typeof msg.request_id === 'string' && msg.request_id.startsWith('older:'))
     onOlderLines(msg.request_id.slice(6), []);
@@ -347,6 +348,8 @@ function onConnected() {
   // typed in the WeeChat terminal sends a full buffer object here.
   wsSend([
     { request: `GET /api/buffers?lines=-${INIT_LINES}&nicks=true&colors=ansi`, request_id: 'init' },
+    // WeeChat's unread counts, so they survive a reload / reconnect
+    { request: 'GET /api/hotlist', request_id: 'hotlist' },
     // typing: WeeChat ≥ 5.0.0, older relays ignore it
     { request: 'POST /api/sync', body: { nicks: true, input: false, typing: true, colors: 'ansi' } }
   ]);

@@ -209,11 +209,45 @@ function topicHtml(buf) {
   return parts.join('<br>');
 }
 
+// ─── Notify level ("/buffer set notify") ─────────────────────────────────────
+// Stored by WeeChat itself, so it applies to WeeChat's hotlist, every client
+// and Cathode's own counts/notifications (buffer_notify_changed, ≥ 5.0.0).
+const NOTIFY_LEVELS = [
+  ['all',       'All messages',    'incl. joins/parts'],
+  ['message',   'Messages',        'messages + highlights'],
+  ['highlight', 'Highlights only', 'mentions + private'],
+  ['none',      'Muted',           'never in the hotlist'],
+];
+const notifyLabel = buf => (NOTIFY_LEVELS.find(l => l[0] === buf.notify) || [, 'Default'])[1];
+
+function notifyItem(buf) {
+  return { icon: buf.notify === 'none' ? '🔕' : '🔔', label: 'Notifications',
+           hint: buf.notify ? notifyLabel(buf) : '', onSelect: () => openNotifySheet(buf) };
+}
+
+export function openNotifySheet(buf) {
+  openSheet({
+    title: `Notifications · ${buf.short_name || buf.name}`,
+    items: NOTIFY_LEVELS.map(([level, label, hint]) => ({
+      label: `${buf.notify === level ? '● ' : ''}${label}`, hint,
+      onSelect: () => {
+        sendCommand(buf, `/buffer set notify ${level}`);
+        // Older relays send no buffer_notify_changed: keep it locally too
+        buf.notify = level;
+        if (level === 'none') { buf.unread = 0; buf.highlight = 0; }
+        else if (level === 'highlight') buf.unread = buf.highlight;
+        window.dispatchEvent(new CustomEvent('cathode:bufpaint', { detail: buf.id }));
+      },
+    })),
+  });
+}
+
 // Long-press on a buffer in the list
 export function openBufferSheet(buf, { activate, onMarkRead }) {
   const items = [];
   if (buf.id !== state.activeBufferId) items.push({ icon: '→', label: 'Open', onSelect: () => activate(buf.id) });
   if (buf.unread || buf.highlight) items.push({ icon: '✓', label: 'Mark as read', onSelect: () => { markRead(buf); onMarkRead(buf); } });
+  items.push(notifyItem(buf));
   items.push({ icon: '✕', label: lv(buf).type === 'channel' ? 'Leave channel' : 'Close buffer',
                danger: true, onSelect: () => closeBuffer(buf) });
   openSheet({ title: buf.short_name || buf.name, subtitleHtml: topicHtml(buf), items });
@@ -227,6 +261,7 @@ export function openOverflowSheet() {
     items.push({ icon: '⇅', label: 'Hide filtered lines', hint: 'WeeChat /filter',
                  checked: hideFiltered(), onSelect: toggleFilterLines });
     items.push({ icon: '⌕', label: 'Search', onSelect: openSearch });
+    items.push(notifyItem(buf));
     if (recentMessages().length) items.push({ icon: '↺', label: 'Recent messages', onSelect: openRecentSheet });
     if (uploadAvailable()) items.push({ icon: '⇪', label: 'Upload file', onSelect: pickUpload });
     items.push({ icon: '✕', label: lv(buf).type === 'channel' ? 'Leave channel' : 'Close buffer',

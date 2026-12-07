@@ -3,7 +3,7 @@ import { parseId, readMarker, wsSend } from './connection.js';
 import { nickColorToCss, safeFg } from './ansi.js';
 import { renderMessages, renderChatHeader, hideNewMsgBanner, appendLine, hideFiltered } from './chat.js';
 import { maybeNotify, updateTitle } from './notifications.js';
-import { closeDrawer, onLongPress, isNarrow } from './layout.js';
+import { closeDrawer, openDrawer, onLongPress, isNarrow } from './layout.js';
 import { openNickSheet, matchesPending, openBufferSheet, closeBuffer } from './actions.js';
 import { renderTyping } from './typing.js';
 
@@ -98,7 +98,7 @@ export function onLineAdded(rawId, line) {
   }
   if (state.activeBufferId === id) {
     appendLine(line);
-  } else if (countsAsUnread(line)) {
+  } else if (countsAsUnread(b, line)) {
     b.unread++;
     if (line.highlight) b.highlight++;
     paintNode(id);
@@ -110,10 +110,61 @@ export function onLineAdded(rawId, line) {
 // Match WeeChat's hotlist: notify level ≥ message (so no joins/parts at
 // level 0, no notify_none at -1); lines hidden by a WeeChat filter count as
 // read while filtered lines are hidden, as in weechat-android.
-function countsAsUnread(line) {
+// The buffer's notify setting (WeeChat ≥ 5.0.0, "/buffer set notify") is
+// applied too: "none" never counts, "highlight" only counts highlights.
+function countsAsUnread(buf, line) {
   if (!line.displayed && hideFiltered()) return false;
+  if (buf.notify === 'none') return false;
   if (line.highlight) return true;
+  if (buf.notify === 'highlight') return false;
   return line.notify_level >= 1;
+}
+
+// GET /api/hotlist answer: count = [low, message, private, highlight]
+export function onHotlist(list) {
+  for (const h of list) {
+    const b = state.buffers.get(parseId(h.buffer_id));
+    if (!b || b.id === state.activeBufferId || !Array.isArray(h.count)) continue;
+    const [, msg = 0, priv = 0, hl = 0] = h.count;
+    b.unread    = msg + priv + hl;
+    b.highlight = hl;
+    paintNode(b.id);
+  }
+  updateTitle();
+}
+
+// Buffers in list order (what Alt+↑/↓ steps through)
+function navOrder() {
+  return [...state.buffers.values()]
+    .filter(b => !b.hidden || b.id === state.activeBufferId)
+    .sort((a, b) => a.number - b.number);
+}
+
+// Alt+↑ / Alt+↓
+export function stepBuffer(delta) {
+  const list = navOrder();
+  if (!list.length) return;
+  const i = list.findIndex(b => b.id === state.activeBufferId);
+  activateBuffer(list[(i + delta + list.length) % list.length].id);
+}
+
+// Alt+A: highlights and private messages first, then other unread buffers,
+// each in list order starting after the current buffer (like WeeChat's Alt+A)
+export function jumpToActivity() {
+  const list = navOrder();
+  const i    = list.findIndex(b => b.id === state.activeBufferId);
+  const ring = [...list.slice(i + 1), ...list.slice(0, i + 1)].filter(b => b.id !== state.activeBufferId);
+  const urgent = b => b.highlight > 0 || ((b.local_variables || {}).type === 'private' && b.unread > 0);
+  const next = ring.find(urgent) || ring.find(b => b.unread > 0);
+  if (next) activateBuffer(next.id);
+}
+
+// Ctrl+K: the buffer filter doubles as a jump box (Enter opens the first match)
+export function focusBufferJump() {
+  if (isNarrow()) openDrawer('sidebar');
+  const input = el('buffer-filter');
+  input.focus();
+  input.select();
 }
 
 // lines_count (WeeChat ≥ 5.0.0): every line WeeChat holds, filtered or not.
@@ -221,10 +272,13 @@ export function renderNicklist(buf) {
   el('nicklist-header').textContent = nicks.length ? `${nicks.length} USER${nicks.length === 1 ? '' : 'S'}` : 'NICKS';
   for (const nick of nicks) {
     const row = document.createElement('div');
-    row.className    = 'nick-item';
+    // irc.server.away_check on: WeeChat colours away nicks nicklist_away
+    const away = nick.color_name === 'weechat.color.nicklist_away';
+    row.className    = 'nick-item' + (away ? ' nick-away' : '');
     row.tabIndex      = 0;
     row.setAttribute('role', 'button');
-    row.setAttribute('aria-label', `${nick.name} — open actions`);
+    row.setAttribute('aria-label', `${nick.name}${away ? ' (away)' : ''} — open actions`);
+    if (away) row.title = `${nick.name} is away`;
     const pfxChar = (nick.prefix && nick.prefix.trim()) ? esc(nick.prefix) : ' ';
     const pfxHtml = nick.prefix_color
       ? `<span class="nick-pfx" style="color:${safeFg(nickColorToCss(nick.prefix_color))}">${pfxChar}</span>`
@@ -298,6 +352,8 @@ function buildWanted() {
 export function initBufferList() {
   const input = el('buffer-filter');
   input.addEventListener('input', () => { bufFilter = input.value.trim(); rebuildBufList(); });
+  // A buffer's counts changed outside this module (notify level menu)
+  window.addEventListener('cathode:bufpaint', e => { paintNode(e.detail); updateTitle(); });
   input.addEventListener('keydown', e => {
     if (e.key === 'Enter') {
       const first = el('buffer-list').querySelector('.buffer-item');

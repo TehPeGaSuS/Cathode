@@ -15,7 +15,8 @@ import { sendInput, onInputKey, triggerTabComplete } from './input.js';
 import { uploadFile, initDragDrop,
          updateUploadButtonVisibility }              from './upload.js';
 import { initBufferList, activateBuffer, requestOlderLines,
-         renderNicklist, rebuildBufList }           from './buffers.js';
+         renderNicklist, rebuildBufList,
+         stepBuffer, jumpToActivity, focusBufferJump } from './buffers.js';
 import { initMobileLayout, closeDrawer,
          onLongPress }                              from './layout.js';
 import { openOverflowSheet, openLineSheet,
@@ -245,6 +246,18 @@ document.addEventListener('DOMContentLoaded', () => {
       e.preventDefault();
       if (isSearchOpen()) closeSearch(); else openSearch();
       return;
+    }
+    // Buffer switching: Ctrl+K jump box, Alt+↑/↓ previous/next, Alt+A next
+    // with activity (WeeChat's own keys for the last two)
+    if (state.connected && !e.shiftKey) {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault(); focusBufferJump(); return;
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (e.key === 'ArrowUp')   { e.preventDefault(); stepBuffer(-1); return; }
+        if (e.key === 'ArrowDown') { e.preventDefault(); stepBuffer(+1); return; }
+        if (e.code === 'KeyA')     { e.preventDefault(); jumpToActivity(); return; }
+      }
     }
     if (e.key === 'Escape') {
       closeSheet();

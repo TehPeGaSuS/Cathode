@@ -690,6 +690,25 @@ a:hover { text-decoration: underline; }
 .msg-row.msg-highlight { background: var(--hl-bg); }
 .msg-row.msg-system { color: var(--fg-dim); font-style: italic; }
 
+/* ─── Day separator ──────────────────────────────────────────────────────── */
+.day-sep {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  font-size: 11px;
+  color: var(--fg-dim);
+  user-select: none;
+}
+.day-sep::before,
+.day-sep::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.3;
+}
+
 /* ─── Unread divider ─────────────────────────────────────────────────────── */
 .read-marker {
   display: flex;
@@ -960,6 +979,7 @@ body.dim-joins .msg-joinpart { opacity: 0.5; }
   width: 10px;
   flex-shrink: 0;
 }
+.nick-away .nick-name { opacity: 0.5; font-style: italic; }
 .nick-name {
   overflow: hidden;
   text-overflow: ellipsis;
