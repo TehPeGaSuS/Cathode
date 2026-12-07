@@ -73,6 +73,8 @@ export function onInputKey(e, wsSend) {
     doTabComplete();
     return;
   }
+  // Alt+↑/↓/A switch buffers (main.js): not history or popup keys
+  if (e.altKey && !e.ctrlKey && !e.metaKey) return;
   if (cmdPopupKey(e)) return;
   inputGeneration++;
   if (e.key !== 'Shift') { tab.matches = []; tab.pos = -1; wc.matches = []; wc.pos = -1; pendingTab = null; }
@@ -109,8 +111,12 @@ function doTabComplete() {
   const tokenMatch = before.match(/(\S+)$/);
   const token  = tokenMatch ? tokenMatch[1] : '';
 
-  // Still cycling through WeeChat's list from the previous Tab
-  if (wc.matches.length) { cycleWeechat(input); return; }
+  // Still cycling through WeeChat's list from the previous Tab — unless the
+  // text changed since without a key press (send button, paste, emoji…)
+  if (wc.matches.length) {
+    if (val === wc.written) { cycleWeechat(input); return; }
+    wc.matches = []; wc.pos = -1;
+  }
 
   const wantEmoji = token.startsWith(':') && token.length > 1;
   if (completionApi && !wantEmoji && val.trim()) {
@@ -203,8 +209,9 @@ export function onCompletion(body) {
   wc.matches  = list;
   wc.pos      = -1;
   wc.head     = req.val.slice(0, start);
-  wc.tail     = req.val.slice(req.caret).replace(/^ /, '');
   wc.suffix   = body.add_space === false ? '' : ' ';
+  // Our suffix replaces a space already after the caret, never adds a second
+  wc.tail     = wc.suffix ? req.val.slice(req.caret).replace(/^ /, '') : req.val.slice(req.caret);
   // "nick: " at the start of a message, like WeeChat's nick_completer
   wc.nickStart = start === 0 && body.context !== 'command' && !req.val.startsWith('/') ;
   wc.nicks    = nicks;
@@ -218,6 +225,7 @@ function cycleWeechat(input) {
   const done   = wc.head + m + suffix;
   input.value  = done + wc.tail;
   input.selectionStart = input.selectionEnd = done.length;
+  wc.written   = input.value;
 }
 
 // Relay without /api/completion (404) or a failed request

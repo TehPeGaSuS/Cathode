@@ -38,7 +38,9 @@ def commands(adoc):
             j += 1
         if len(syntax) > MAX_SYNTAX_LINES:
             syntax = syntax[:MAX_SYNTAX_LINES] + ['…']
-        out[name] = {'p': plugin, 'd': desc, 's': syntax}
+        # Two plugins can share a name (irc and xfer both have /me): keep
+        # the first one, which is the one IRC users mean
+        out.setdefault(name, {'p': plugin, 'd': desc, 's': syntax})
         i = j
     return out
 

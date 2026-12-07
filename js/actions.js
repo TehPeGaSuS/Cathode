@@ -235,7 +235,7 @@ export function openNotifySheet(buf) {
         // Older relays send no buffer_notify_changed: keep it locally too
         buf.notify = level;
         if (level === 'none') { buf.unread = 0; buf.highlight = 0; }
-        else if (level === 'highlight') buf.unread = buf.highlight;
+        else if (level === 'highlight' && lv(buf).type !== 'private') buf.unread = buf.highlight;
         window.dispatchEvent(new CustomEvent('cathode:bufpaint', { detail: buf.id }));
       },
     })),
@@ -262,7 +262,10 @@ async function editTopic(buf) {
     value: stripAnsi(buf.title).trim(), confirmLabel: 'Set topic', required: false,
   });
   if (!r) return;
-  sendCommand(buf, r.value ? `/topic ${r.value}` : '/topic -delete');
+  // Name the channel: otherwise a topic starting with "#word" would be
+  // taken as the channel to set it on
+  const chan = lv(buf).channel || buf.short_name;
+  sendCommand(buf, r.value ? `/topic ${chan} ${r.value}` : `/topic ${chan} -delete`);
 }
 
 // Desktop: click the topic in the header

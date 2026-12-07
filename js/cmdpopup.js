@@ -34,11 +34,11 @@ function loadDocs() {
 function lookup(name) {
   if (!docs) return null;
   const n = name.toLowerCase();
-  if (docs.commands[n]) return { ...docs.commands[n], name: n };
-  if (docs.aliases[n]) {
+  if (Object.hasOwn(docs.commands, n)) return { ...docs.commands[n], name: n };
+  if (Object.hasOwn(docs.aliases, n)) {
     const target = docs.aliases[n];
     const base   = target.replace(/^\//, '').split(/\s/)[0];
-    const c      = docs.commands[base];
+    const c      = Object.hasOwn(docs.commands, base) ? docs.commands[base] : null;
     return { p: 'alias', d: `alias for ${target}${c ? ' — ' + c.d : ''}`, s: c ? c.s : [], name: n };
   }
   return null;
@@ -80,14 +80,16 @@ function localMatches(stem) {
 
 // Answer to the popup's POST /api/completion
 export function onCmdCompletion(body) {
-  if (el('chat-input').value !== reqVal) return;
+  const val = el('chat-input').value;
+  if (val !== reqVal || val === dismissed) return;
   if (!body || body.context !== 'command') { hideCmdPopup(); return; }
   showList(Array.isArray(body.list) ? body.list : []);
 }
 
 export function cmdCompletionFailed(code) {
   if (code === 404) apiOk = false;
-  const m = el('chat-input').value.match(LIST_RE);
+  const val = el('chat-input').value;
+  const m   = val !== dismissed && val.match(LIST_RE);
   if (m) showList(localMatches(m[1]));
 }
 export function resetCmdPopupSupport() { apiOk = true; }
@@ -140,6 +142,8 @@ export function cmdPopupKey(e) {
   if (!mode) return false;
   if (e.key === 'Escape') {
     dismissed = el('chat-input').value;
+    clearTimeout(timer);
+    reqVal = null;
     hideCmdPopup();
     e.preventDefault(); e.stopPropagation();
     return true;

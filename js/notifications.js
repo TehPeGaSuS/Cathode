@@ -25,7 +25,7 @@ export function maybeNotify(buf, line, activateBufferFn) {
     || tags.includes('notify_private');
 
   if (!isHL && !isPrivate) return;
-  if (buf.notify === 'highlight' && !isHL) return;
+  if (buf.notify === 'highlight' && !isHL && !isPrivate) return;
 
   // Suppress only when tab is visible AND the user is on this exact buffer
   const focused = document.visibilityState === 'visible'

@@ -111,12 +111,14 @@ export function onLineAdded(rawId, line) {
 // level 0, no notify_none at -1); lines hidden by a WeeChat filter count as
 // read while filtered lines are hidden, as in weechat-android.
 // The buffer's notify setting (WeeChat ≥ 5.0.0, "/buffer set notify") is
-// applied too: "none" never counts, "highlight" only counts highlights.
+// applied too: "none" never counts, "highlight" only highlights and
+// private messages.
 function countsAsUnread(buf, line) {
   if (!line.displayed && hideFiltered()) return false;
   if (buf.notify === 'none') return false;
   if (line.highlight) return true;
-  if (buf.notify === 'highlight') return false;
+  // like WeeChat's hotlist: "highlight" still lets private messages through
+  if (buf.notify === 'highlight') return line.notify_level >= 2;
   return line.notify_level >= 1;
 }
 
@@ -133,11 +135,10 @@ export function onHotlist(list) {
   updateTitle();
 }
 
-// Buffers in list order (what Alt+↑/↓ steps through)
+// Buffers in the order the sidebar shows them, grouped by server
+// (what Alt+↑/↓ and Alt+A step through)
 function navOrder() {
-  return [...state.buffers.values()]
-    .filter(b => !b.hidden || b.id === state.activeBufferId)
-    .sort((a, b) => a.number - b.number);
+  return buildWanted('').filter(i => i.buf).map(i => i.buf);
 }
 
 // Alt+↑ / Alt+↓
@@ -320,13 +321,13 @@ function bufMeta(buf) {
 
 let bufFilter = '';
 
-function buildWanted() {
+function buildWanted(filter = bufFilter) {
   const sorted = [...state.buffers.values()]
     .filter(b => !b.hidden || b.id === state.activeBufferId)
     .sort((a,b) => a.number - b.number);
   // Filtering: a flat list of matches, no group headers
-  if (bufFilter) {
-    const f = bufFilter.toLowerCase();
+  if (filter) {
+    const f = filter.toLowerCase();
     return sorted
       .filter(b => (b.short_name || '').toLowerCase().includes(f) || (b.name || '').toLowerCase().includes(f))
       .map(buf => ({ key:bKey(buf.id), type:'match', buf }));

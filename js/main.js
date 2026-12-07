@@ -266,7 +266,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (e.altKey && !e.ctrlKey && !e.metaKey) {
         if (e.key === 'ArrowUp')   { e.preventDefault(); stepBuffer(-1); return; }
         if (e.key === 'ArrowDown') { e.preventDefault(); stepBuffer(+1); return; }
-        if (e.code === 'KeyA')     { e.preventDefault(); jumpToActivity(); return; }
+        // e.key check: on a Mac, Option+A types "å" and must keep doing so
+        if (e.code === 'KeyA' && e.key.toLowerCase() === 'a') { e.preventDefault(); jumpToActivity(); return; }
       }
     }
     if (e.key === 'Escape') {
