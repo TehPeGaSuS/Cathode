@@ -2,6 +2,7 @@ import { state, saveSettings } from './state.js';
 import { ansiToHtml } from './ansi.js';
 import { applySearch } from './search.js';
 import { embedFor } from './embeds.js';
+import { openLightbox } from './lightbox.js';
 
 const el = id => document.getElementById(id);
 
@@ -206,10 +207,10 @@ export function toggleMedia(btn, { auto = false } = {}) {
     img.src       = url;
     img.className = 'preview-img';
     img.alt       = 'image';
-    img.title     = 'Click to open full size';
+    img.title     = 'Click to view full screen';
     img.loading   = 'lazy';
     img.addEventListener('load', keepPinned);
-    img.addEventListener('click', () => window.open(url, '_blank', 'noopener'));
+    img.addEventListener('click', () => openLightbox(url));
     wrap.appendChild(img);
   } else {
     const vid     = document.createElement('video');

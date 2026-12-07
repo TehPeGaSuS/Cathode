@@ -87,6 +87,8 @@ Drop three files on a web server and go.
   one); after the name and a space it shows the command's syntax. Esc
   closes it. The texts come from `js/commands.json`, generated from
   WeeChat's docs by `tools/gen-commands.py`
+- **Image viewer** — tapping an inline image shows it full screen; tap it
+  for actual size, close with ×, Esc, back or a swipe down
 - **Pasting several lines** asks first: send them as separate messages
   (with a warning past 10 lines), upload them as a text file and send the
   link (when an upload host is set), or join them into one line
