@@ -232,12 +232,18 @@ a:hover { text-decoration: underline; }
 }
 
 /* ─── Connect screen ─────────────────────────────────────────────────────── */
+/* Spacers that centre the content but shrink to nothing when it's taller
+   than the screen */
+#connect-screen::before, #connect-screen::after { content: ''; flex: 1 0 0; margin: -8px 0; }
 #connect-screen {
   flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* Centred with spacers (above), not justify-content: center — that
+     pushes content taller than the screen (help opened) above the top,
+     where it can't be scrolled to */
+  justify-content: flex-start;
   gap: 16px;
   background: var(--bg);
   padding: 16px;
