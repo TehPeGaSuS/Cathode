@@ -199,42 +199,10 @@
     </div>
     <div class="settings-body">
 
-      <div class="settings-section" id="settings-upload-section">UPLOAD</div>
-
-      <div class="field">
-        <label for="s-upload-backend">BACKEND</label>
-        <select id="s-upload-backend">
-          <option value="none">Disabled</option>
-          <option value="cathode">Built-in (bundled with Cathode)</option>
-          <option value="filehost">Single PHP Filehost</option>
-          <option value="imgur">Imgur</option>
-        </select>
-      </div>
-
-      <div id="s-filehost-opts">
-        <div class="field">
-          <label for="s-filehost-url">FILEHOST URL</label>
-          <input id="s-filehost-url" type="text" placeholder="https://files.example.com/" spellcheck="false">
-        </div>
-      </div>
-
-      <div id="s-cathode-opts" style="display:none">
-        <div class="field">
-          <label for="s-upload-token">UPLOAD TOKEN</label>
-          <input id="s-upload-token" type="password" placeholder="only if this server requires one" spellcheck="false" autocomplete="off">
-        </div>
-      </div>
-
-      <div id="s-imgur-opts" style="display:none">
-        <div class="field">
-          <label for="s-imgur-key">IMGUR CLIENT ID</label>
-          <input id="s-imgur-key" type="text" placeholder="your_client_id" spellcheck="false">
-        </div>
-      </div>
-
-      <div class="settings-section" style="margin-top:16px">DISPLAY</div>
-
-      <div class="field-row">
+      <section class="settings-group">
+        <h3 class="settings-section">DISPLAY</h3>
+        <p class="settings-group-hint">Theme, text and the nick column.</p>
+        <div class="field-row">
         <div class="field">
           <label for="s-theme">THEME</label>
           <select id="s-theme">
@@ -275,7 +243,12 @@
         <input id="s-enclose-nick" type="checkbox">
         &lt;NICK&gt; BRACKETS AROUND NICKNAMES
       </label>
-      <label class="checkbox-row">
+      </section>
+
+      <section class="settings-group">
+        <h3 class="settings-section">MESSAGES</h3>
+        <p class="settings-group-hint">What the chat shows.</p>
+        <label class="checkbox-row">
         <input id="s-auto-media" type="checkbox">
         SHOW IMAGES &amp; VIDEOS AUTOMATICALLY
       </label>
@@ -288,10 +261,12 @@
         <input id="s-dim-joins" type="checkbox">
         DIM JOINS / PARTS / QUITS
       </label>
+      </section>
 
-      <div class="settings-section" style="margin-top:16px">BEHAVIOUR</div>
-
-      <label class="checkbox-row">
+      <section class="settings-group">
+        <h3 class="settings-section">READING &amp; NOTIFICATIONS</h3>
+        <p class="settings-group-hint">Read state in WeeChat, and browser notifications.</p>
+        <label class="checkbox-row">
         <input id="s-sync-read" type="checkbox">
         MARK BUFFERS READ IN WEECHAT
       </label>
@@ -300,10 +275,12 @@
         NOTIFICATIONS (highlights &amp; private messages)
       </label>
       <div id="s-notif-note" class="settings-note"></div>
+      </section>
 
-      <div class="settings-section" style="margin-top:16px">PHONES</div>
-
-      <label class="checkbox-row">
+      <section class="settings-group">
+        <h3 class="settings-section">PHONES</h3>
+        <p class="settings-group-hint">Only on narrow screens.</p>
+        <label class="checkbox-row">
         <input id="s-inline-nicks" type="checkbox">
         INLINE NICKS (more room for text)
       </label>
@@ -320,6 +297,42 @@
         KEEP SCREEN ON WHILE OPEN (uses more battery)
       </label>
       <div id="s-awake-note" class="settings-note"></div>
+      </section>
+
+      <section class="settings-group" id="settings-upload-section">
+        <h3 class="settings-section">UPLOADS</h3>
+        <p class="settings-group-hint">Where files you send (⇪, drag &amp; drop, paste) are stored.</p>
+        <div class="field">
+        <label for="s-upload-backend">BACKEND</label>
+        <select id="s-upload-backend">
+          <option value="none">Disabled</option>
+          <option value="cathode">Built-in (bundled with Cathode)</option>
+          <option value="filehost">Single PHP Filehost</option>
+          <option value="imgur">Imgur</option>
+        </select>
+      </div>
+
+      <div id="s-filehost-opts">
+        <div class="field">
+          <label for="s-filehost-url">FILEHOST URL</label>
+          <input id="s-filehost-url" type="text" placeholder="https://files.example.com/" spellcheck="false">
+        </div>
+      </div>
+
+      <div id="s-cathode-opts" style="display:none">
+        <div class="field">
+          <label for="s-upload-token">UPLOAD TOKEN</label>
+          <input id="s-upload-token" type="password" placeholder="only if this server requires one" spellcheck="false" autocomplete="off">
+        </div>
+      </div>
+
+      <div id="s-imgur-opts" style="display:none">
+        <div class="field">
+          <label for="s-imgur-key">IMGUR CLIENT ID</label>
+          <input id="s-imgur-key" type="text" placeholder="your_client_id" spellcheck="false">
+        </div>
+      </div>
+      </section>
 
       <div class="settings-actions">
         <button id="settings-save" class="btn-primary">SAVE</button>

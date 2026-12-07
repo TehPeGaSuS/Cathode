@@ -43,8 +43,11 @@ document.addEventListener('DOMContentLoaded', () => {
     state.settings.uploadBackend = cfg.uploadBackend;
     state.settings.filehostUrl   = cfg.filehostUrl   || '';
     state.settings.imgurClientId = cfg.imgurClientId || '';
+    // The operator chose the backend: users can't change it. Only the
+    // built-in one keeps the section, for its optional upload token.
     const sec = el('settings-upload-section');
-    if (sec) sec.style.display = 'none';
+    if (sec && cfg.uploadBackend !== 'cathode') sec.style.display = 'none';
+    else if (sec) sec.classList.add('operator-set');
   }
   if (cfg.prefixAlignMax) {
     state.prefixAlignMax          = cfg.prefixAlignMax;
